@@ -4,6 +4,9 @@
     "config:recommended",
     ":dependencyDashboard"
   ],
+  "automerge": true,
+  "automergeType": "pr",
+  "platformAutomerge": false,
   "enabledManagers": [
     "github-actions",
     "pep621",
@@ -113,7 +116,5 @@
       ],
       "automerge": true
     }
-  ],
-  "platformAutomerge": true,
-  "automergeType": "pr"
+  ]
 }
