@@ -4,6 +4,10 @@
     "config:recommended",
     ":dependencyDashboard"
   ],
+  "automerge": true,
+  "automergeType": "pr",
+  "platformAutomerge": false,
+  "minimumReleaseAge": "7 days",
   "enabledManagers": [
     "github-actions",
     "pep621",
@@ -113,7 +117,5 @@
       ],
       "automerge": true
     }
-  ],
-  "platformAutomerge": true,
-  "automergeType": "pr"
+  ]
 }
