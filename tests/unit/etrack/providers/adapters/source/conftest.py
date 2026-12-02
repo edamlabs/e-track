@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from langchain_core.runnables import RunnableConfig
+    from langgraph.graph.state import CompiledStateGraph
 
     from etrack.providers.adapters.source.langgraph import LanggraphSourceAdapter
     from support.model import ScriptedModel
@@ -51,7 +52,7 @@ def bound(scope: RunScope) -> Bound:
 def agent_graph() -> AgentGraph:
     """`start → agent → end`, the agent node answering with what the model says."""
 
-    def build(model: ScriptedModel) -> Any:
+    def build(model: ScriptedModel) -> CompiledStateGraph:
         async def agent(state: MessagesState) -> dict[str, Any]:
             return {"messages": [await model.ainvoke(state["messages"])]}
 

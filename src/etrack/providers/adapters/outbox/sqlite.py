@@ -8,6 +8,7 @@ the disk."""
 
 import asyncio
 import sqlite3
+from contextlib import suppress
 from datetime import UTC, datetime
 from enum import StrEnum
 from types import MappingProxyType
@@ -15,6 +16,7 @@ from typing import TYPE_CHECKING, ClassVar, Self
 
 from etrack.infra.errors import AdapterError
 from etrack.infra.logger import logger
+from etrack.infra.opened import Opened
 from etrack.ports.outbox import Entry, EntryState
 from etrack.ports.provider import Isolation, Locality, ProviderSpec, Workload
 
@@ -22,6 +24,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
     from datetime import timedelta
     from pathlib import Path
+
+type Row = tuple[str, bytes, str, int, float, float, str]
 
 
 class Statement(StrEnum):
@@ -53,19 +57,17 @@ class Statement(StrEnum):
     REPORT = "SELECT state, count(*) FROM outbox GROUP BY state"
 
 
-type Row = tuple[str, bytes, str, int, float, float, str]
-
-
 class SqliteAdapter:
     """The outbox in a SQLite file: durable on commit, read and written off the loop, one call at a time."""
 
     spec: ClassVar[ProviderSpec] = ProviderSpec("sqlite", Locality.EMBEDDED, Workload.IO_BOUND, Isolation.THREAD)
 
+    db = Opened[sqlite3.Connection](AdapterError)
+
     __slots__ = ("_db", "_lock", "_path")
 
     def __init__(self, path: Path) -> None:
         self._path = path
-        self._db: sqlite3.Connection | None = None
         self._lock = asyncio.Lock()
 
     ##### PRIVATE #####
@@ -87,16 +89,8 @@ class SqliteAdapter:
             reason=reason,
         )
 
-    def _common_db(self) -> sqlite3.Connection:
-        match self._db:
-            case sqlite3.Connection() as db:
-                return db
-            case _:
-                msg = "SqliteAdapter is not open: the lifespan opens it before a sink appends"
-                raise AdapterError(msg)
-
     async def _common_run[T](self, work: Callable[[sqlite3.Connection], T]) -> T:
-        db = self._common_db()
+        db = self.db
         async with self._lock:
             return await asyncio.to_thread(work, db)
 
@@ -112,13 +106,15 @@ class SqliteAdapter:
     ##### PUBLIC #####
 
     async def __aenter__(self) -> Self:
-        self._db = await asyncio.to_thread(self._enter_connect, self._path)
+        self.db = await asyncio.to_thread(self._enter_connect, self._path)
         logger.info("outbox opened", outbox=self.spec.name, path=str(self._path))
         return self
 
     async def __aexit__(self, *exc: object) -> None:
-        db, self._db = self._db, None
-        _ = db and await asyncio.to_thread(db.close)
+        with suppress(AdapterError):
+            db = self.db
+            del self.db
+            await asyncio.to_thread(db.close)
         logger.info("outbox closed", outbox=self.spec.name)
 
     async def health(self) -> bool:

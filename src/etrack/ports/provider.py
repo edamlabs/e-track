@@ -49,7 +49,7 @@ class ProviderSpec:
 
 ##### PORT #####
 @runtime_checkable
-class Provider(Protocol):
+class ProviderPort(Protocol):
     """A singleton the lifespan opens with `async with` and closes in reverse order; `health` never raises."""
 
     spec: ClassVar[ProviderSpec]

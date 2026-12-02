@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, get_protocol_members
 
 import pytest
 
-from etrack.ports.provider import Locality, Provider, ProviderSpec
+from etrack.ports.provider import Locality, ProviderPort, ProviderSpec
 from support.tree import (
     BRANDS,
     CASES,
@@ -73,7 +73,7 @@ async def test_taxonomy_provider_meets_its_folder_port(folder: str, cls: type) -
     (port,) = (
         member
         for member in vars(module).values()
-        if isinstance(member, type) and member.__module__ == module.__name__ and Provider in member.__mro__
+        if isinstance(member, type) and member.__module__ == module.__name__ and ProviderPort in member.__mro__
     )
     missing = sorted(member for member in get_protocol_members(port) if not hasattr(cls, member))
     assert not missing, f"{cls.__name__} does not meet {port.__name__}: lacks {missing}"

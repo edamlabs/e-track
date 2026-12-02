@@ -1,7 +1,7 @@
 """tests/unit/etrack/providers/drivers/sink: in-memory OTLP exporters and a small run (a run span, an LLM under it) to send."""
 
 from datetime import timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Unpack
 
 import pytest
 from opentelemetry.sdk._logs.export import InMemoryLogRecordExporter
@@ -80,7 +80,7 @@ def settings() -> Configure:
     """`settings(url, **fields)`: an HTTP sink's keyword arguments — no timer in the way, a backoff of a millisecond,
     the fields given on top."""
 
-    def build(url: str, **fields: Any) -> HttpConfig:
+    def build(url: str, **fields: Unpack[HttpConfig]) -> HttpConfig:
         return HttpConfig(
             **{"endpoint": url, "flush": timedelta(seconds=30), "backoff": timedelta(milliseconds=1)} | fields
         )

@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 import msgspec
 
-from etrack.ports.provider import Provider
+from etrack.ports.provider import ProviderPort
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -42,8 +42,10 @@ class Entry(msgspec.Struct, frozen=True, kw_only=True):
 
 ##### PORT #####
 @runtime_checkable
-class OutboxPort(Provider, Protocol):
+class OutboxPort(ProviderPort, Protocol):
     """Items stored before they are sent, claimed by one relay at a time, settled one by one."""
+
+    ##### PUBLIC #####
 
     async def append(self, key: str, item: bytes) -> bool: ...
 

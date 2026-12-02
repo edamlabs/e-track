@@ -5,8 +5,9 @@ that close a cycle against the flow — and marks them `loop`; without them the 
 generations are the ranks. Within a rank, nodes are ordered by the mean lane of the nodes that feed them (barycenter),
 then by id, so a layout is deterministic and arcs cross as little as one pass allows."""
 
+from functools import partial, reduce
 from statistics import fmean
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, override
 
 import msgspec
 import rustworkx as rx
@@ -26,6 +27,7 @@ class BackEdges(rx.visit.DFSVisitor):
     def __init__(self) -> None:
         self.found: set[tuple[int, int]] = set()
 
+    @override
     def back_edge(self, e: tuple[int, int, object]) -> None:
         self.found.add((e[0], e[1]))
 
@@ -43,17 +45,22 @@ class LayoutProcessor:
         raise LayoutError(msg)
 
     @staticmethod
-    def _place_lanes(dag: rx.PyDiGraph, generations: Sequence[Sequence[int]]) -> dict[int, tuple[int, int]]:
-        grid: dict[int, tuple[int, int]] = {}
-        ### each rank reads the lanes of the ranks above it: the order is the algorithm, not a style.
-        for rank, generation in enumerate(generations):
-            weight = {
-                vertex: fmean([grid[pred][1] for pred in dag.predecessor_indices(vertex) if pred in grid] or [UNPLACED])
-                for vertex in generation
-            }
-            ordered = sorted(generation, key=lambda vertex: (weight[vertex], dag[vertex]))
-            grid |= {vertex: (rank, lane) for lane, vertex in enumerate(ordered)}
+    def _place_rank(
+        dag: rx.PyDiGraph, grid: dict[int, tuple[int, int]], ranked: tuple[int, Sequence[int]]
+    ) -> dict[int, tuple[int, int]]:
+        rank, generation = ranked
+        weight = {
+            vertex: fmean([grid[pred][1] for pred in dag.predecessor_indices(vertex) if pred in grid] or [UNPLACED])
+            for vertex in generation
+        }
+        ordered = sorted(generation, key=lambda vertex: (weight[vertex], dag[vertex]))
+        grid |= {vertex: (rank, lane) for lane, vertex in enumerate(ordered)}
         return grid
+
+    @staticmethod
+    def _place_lanes(dag: rx.PyDiGraph, generations: Sequence[Sequence[int]]) -> dict[int, tuple[int, int]]:
+        ### each rank reads the lanes of the ranks above it: the order is the algorithm, not a style.
+        return reduce(partial(LayoutProcessor._place_rank, dag), enumerate(generations), {})
 
     ############################################################
 

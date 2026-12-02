@@ -10,6 +10,8 @@ from support.graph import state_graph
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from langgraph.graph.state import CompiledStateGraph
+
     from integration.etrack.ui.conftest import Open, Run
 
 pytestmark = pytest.mark.integration
@@ -19,7 +21,7 @@ pytestmark = pytest.mark.integration
 def canvas_agent() -> Callable[[], Any]:
     """`first` then `second`, the same compiled subgraph, its one node `work`."""
 
-    def build() -> Any:
+    def build() -> CompiledStateGraph:
         inner = state_graph(MessagesState)
         inner.add_node("work", lambda state: {})
         inner.add_edge(START, "work")

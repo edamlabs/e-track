@@ -1,11 +1,16 @@
 """tests/support/recall: a custom driver built on HttpDriver — what a memory service recording recall would receive."""
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import msgspec
 
 from etrack.models.event import EventKind, EventPhase, EventView
 from etrack.providers.drivers.sink.http import HttpDriver
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from etrack.ports.sink import Item
 
 
 class Recall(EventView, frozen=True, kw_only=True):
@@ -27,9 +32,9 @@ class RecallDriver(HttpDriver):
     def accept(self, view: EventView) -> bool:
         return isinstance(view, Recall) and view.kind is EventKind.RETRIEVAL
 
-    def encode(self, view: EventView) -> Any:
+    def encode(self, view: EventView) -> Item:
         recall = msgspec.convert(msgspec.to_builtins(view), Recall)
         return {"run": recall.run_id, "query": recall.name, "hits": recall.payload.get("hits", [])}
 
-    def body(self, items: Any) -> tuple[bytes, str]:
+    def body(self, items: Sequence[Item]) -> tuple[bytes, str]:
         return msgspec.json.encode({"recalls": items}), "application/json"

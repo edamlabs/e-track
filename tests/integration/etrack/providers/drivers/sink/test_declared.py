@@ -20,12 +20,14 @@ from support.graph import state_graph
 from support.model import script, think
 
 if TYPE_CHECKING:
+    from langgraph.graph.state import CompiledStateGraph
+
     from support.sandbox import Sandbox
 
 pytestmark = pytest.mark.integration
 
 
-def _spoken() -> Any:
+def _spoken() -> CompiledStateGraph:
     async def speak(state: MessagesState) -> dict[str, Any]:
         draft = await script(think("r", "borrador", input_tokens=10, output_tokens=2, total_tokens=12)).ainvoke([])
         answer = await script(think("r", "respuesta", input_tokens=20, output_tokens=3, total_tokens=23)).ainvoke(

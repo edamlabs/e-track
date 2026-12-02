@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, ClassVar, Final, Self, Unpack
 
 import anyio
 
-from etrack.infra import defaults
+from etrack.infra.defaults import defaults
 from etrack.infra.logger import logger
 from etrack.models.event import EventPhase, RunEvent
 from etrack.ports.provider import Isolation, Locality, ProviderSpec, Workload

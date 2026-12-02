@@ -15,7 +15,7 @@ from collections import Counter
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import TYPE_CHECKING, Final, Unpack
 
 import msgspec
 
@@ -32,7 +32,11 @@ from etrack.models.event import (
     RunScope,
     Usage,
 )
+from etrack.models.processors import FoldFrame
 from etrack.ports.source import Edge
+
+if TYPE_CHECKING:
+    from etrack.models.shared.payload import Bag, Payload
 
 type Emit = Callable[[RunEvent], None]
 
@@ -93,8 +97,8 @@ class FoldProcessor:
         self._declared: dict[str, str] = {}
         self._interrupted = False
         ### the root's attributes every frame carries when propagating; what the run annotated, for its END.
-        self._carried: dict[str, Any] = {}
-        self._annotated: dict[str, Any] = {}
+        self._carried: Payload = {}
+        self._annotated: Bag = {}
         ### what the model calls under each open NODE and RUN spent so far.
         self._spent: dict[str, Usage] = {}
 
@@ -117,8 +121,8 @@ class FoldProcessor:
         self,
         span: OpenSpan,
         phase: EventPhase,
-        payload: dict[str, Any],
-        **fields: Any,
+        payload: Payload,
+        **fields: Unpack[FoldFrame],
     ) -> None:
         edge = span.edge
         event = RunEvent(
@@ -136,11 +140,17 @@ class FoldProcessor:
             visit=span.visit,
             ### an LLM call's message id is its span: every delta of one call belongs to one chat message.
             message_id=edge.message_id or (edge.id if edge.kind is EventKind.LLM else ""),
-            call_id=fields.pop("call_id", "") or edge.call_id,
+            call_id=fields.get("call_id") or edge.call_id,
             model=edge.model,
             payload=payload,
-            attributes={**self._carried, **edge.attributes, **fields.pop("attributes", {})},
-            **fields,
+            attributes={**self._carried, **edge.attributes, **fields.get("attributes", {})},
+            part=fields.get("part"),
+            latency_ms=fields.get("latency_ms"),
+            usage=fields.get("usage"),
+            error=fields.get("error"),
+            input=fields.get("input"),
+            output=fields.get("output"),
+            outcome=fields.get("outcome"),
         )
         self._emit(event if self._redact is None else event.masked(self._redact))
 
@@ -190,13 +200,21 @@ class FoldProcessor:
             case _:
                 pass
 
-    def _close_run(self, span: str, error: Failure | None) -> dict[str, Any]:
+    def _close_frame(self, span: str, error: Failure | None, latency: float, usage: Usage | None) -> FoldFrame:
         ### only the root states what the run declared and how it ended.
         match span == self._root:
             case True:
-                return {**self._declared, "outcome": self._close_outcome(error), "attributes": self._annotated}
+                return FoldFrame(
+                    latency_ms=latency,
+                    usage=usage,
+                    error=error,
+                    input=self._declared.get("input"),
+                    output=self._declared.get("output"),
+                    outcome=self._close_outcome(error),
+                    attributes=self._annotated,
+                )
             case _:
-                return {}
+                return FoldFrame(latency_ms=latency, usage=usage, error=error)
 
     def _close_outcome(self, error: Failure | None) -> Outcome:
         match (error, self._interrupted):
@@ -234,7 +252,7 @@ class FoldProcessor:
                 self._open[edge.id] = span
                 self._common_frame(span, EventPhase.START, edge.payload)
 
-    def delta(self, span: str, part: Part, payload: dict[str, Any], call_id: str = "") -> None:
+    def delta(self, span: str, part: Part, payload: Payload, call_id: str = "") -> None:
         """A streamed piece of an open span; a piece of a span never opened, or already closed, is dropped."""
         match self._open.get(span):
             case OpenSpan() as opened:
@@ -242,17 +260,14 @@ class FoldProcessor:
             case _:
                 pass
 
-    def close(
-        self, span: str, payload: dict[str, Any], usage: Usage | None = None, error: Failure | None = None
-    ) -> None:
+    def close(self, span: str, payload: Payload, usage: Usage | None = None, error: Failure | None = None) -> None:
         """A span ends — END, or ERROR when it carries a failure; closing a folded or unknown span does nothing."""
         match self._open.pop(span, None):
             case OpenSpan() as opened:
                 latency = round((time.perf_counter() - opened.began) * MS, 3)
                 phase = EventPhase.END if error is None else EventPhase.ERROR
-                run = self._close_run(span, error)
-                spent = self._close_spent(opened, usage)
-                self._common_frame(opened, phase, payload, latency_ms=latency, usage=spent, error=error, **run)
+                frame = self._close_frame(span, error, latency, self._close_spent(opened, usage))
+                self._common_frame(opened, phase, payload, **frame)
             case _:
                 pass
 
@@ -275,7 +290,7 @@ class FoldProcessor:
         given = {key: text for key, text in (("input", input), ("output", output)) if text is not None}
         self._declared.update(given)
 
-    def annotate(self, **attributes: Any) -> None:
+    def annotate(self, **attributes: object) -> None:
         """Attributes learnt during the run — a verdict, a cut, a consent read late —, carried by the run's END."""
         self._annotated.update(attributes)
 
@@ -285,8 +300,8 @@ class FoldProcessor:
         name: str,
         kind: EventKind = EventKind.CUSTOM,
         parent: str = "",
-        payload: dict[str, Any] | None = None,
-        **attributes: Any,
+        payload: Payload | None = None,
+        **attributes: object,
     ) -> Generator[str]:
         """A span around a block of the project's own code: START on entry, END or ERROR on exit; yields its id. Any
         other keyword is an attribute of the span — `run.fold.span("rank", tenant="acme", k=5)`."""

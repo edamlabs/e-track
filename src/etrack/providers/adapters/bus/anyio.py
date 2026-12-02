@@ -21,9 +21,10 @@ from typing import TYPE_CHECKING, ClassVar, Self, Unpack
 import anyio
 from anyio.streams.memory import MemoryObjectSendStream
 
-from etrack.infra import defaults
+from etrack.infra.defaults import defaults
 from etrack.infra.errors import BusError
 from etrack.infra.logger import logger
+from etrack.infra.opened import Opened
 from etrack.models.event import RunEvent
 from etrack.ports.bus import Delivery
 from etrack.ports.provider import Isolation, Locality, ProviderSpec, Workload
@@ -56,6 +57,8 @@ class AnyioAdapter:
 
     spec: ClassVar[ProviderSpec] = ProviderSpec("anyio", Locality.EMBEDDED, Workload.IO_BOUND, Isolation.LOOP)
 
+    loop = Opened[asyncio.AbstractEventLoop](BusError)
+
     __slots__ = ("_conf", "_dropped", "_failed", "_feed", "_loop", "_subs", "_supervisor", "_thread")
 
     def __init__(self, **given: Unpack[AnyioConfig]) -> None:
@@ -65,7 +68,6 @@ class AnyioAdapter:
         self._dropped: Counter[str] = Counter()
         self._failed: Counter[str] = Counter()
         self._feed: MemoryObjectSendStream[Subscription] | None = None
-        self._loop: asyncio.AbstractEventLoop | None = None
         self._thread: int | None = None
         self._supervisor: asyncio.Task[None] | None = None
 
@@ -84,7 +86,7 @@ class AnyioAdapter:
                 _ = (
                     feed.send_nowait(sub)
                     if threading.get_ident() == self._thread
-                    else self._publish_loop().call_soon_threadsafe(self._subscribe_feed, feed, sub)
+                    else self.loop.call_soon_threadsafe(self._subscribe_feed, feed, sub)
                 )
 
     def _subscribe_feed(self, feed: MemoryObjectSendStream[Subscription], sub: Subscription) -> None:
@@ -92,7 +94,7 @@ class AnyioAdapter:
         with suppress(anyio.ClosedResourceError):
             feed.send_nowait(sub)
 
-    async def _open_supervise(self, feed: MemoryObjectReceiveStream[Subscription], opened: asyncio.Event) -> None:
+    async def _aenter_supervise(self, feed: MemoryObjectReceiveStream[Subscription], opened: asyncio.Event) -> None:
         ### the supervisor owns the group from its own task: it ends when the feed closes and the workers have drained.
         ### the feed is entered first: a group that cannot be created still leaves it closed.
         async with feed, anyio.create_task_group() as group:
@@ -110,7 +112,8 @@ class AnyioAdapter:
                 return
             case _:
                 _ = self._feed and self._feed.close()
-                self._feed = self._loop = self._thread = self._supervisor = None
+                self._feed = self._thread = self._supervisor = None
+                del self.loop
                 msg = "AnyioAdapter: the supervisor ended before the bus opened"
                 raise BusError(msg) from supervisor.exception()
 
@@ -138,26 +141,18 @@ class AnyioAdapter:
         except anyio.WouldBlock, anyio.ClosedResourceError, anyio.BrokenResourceError:
             self._dropped[sub.name] += 1
 
-    def _publish_loop(self) -> asyncio.AbstractEventLoop:
-        match self._loop:
-            case None:
-                msg = "AnyioAdapter is not open: the lifespan opens it before any run"
-                raise BusError(msg)
-            case loop:
-                return loop
-
     ############################################################
 
     ##### PUBLIC #####
 
     async def __aenter__(self) -> Self:
-        self._loop = asyncio.get_running_loop()
+        self.loop = asyncio.get_running_loop()
         self._thread = threading.get_ident()
         send, feed = anyio.create_memory_object_stream[Subscription](math.inf)
         _ = [send.send_nowait(sub) for sub in self._subs]
         self._feed = send
         opened = asyncio.Event()
-        self._supervisor = asyncio.create_task(self._open_supervise(feed, opened))
+        self._supervisor = asyncio.create_task(self._aenter_supervise(feed, opened))
         await self._enter_opened(self._supervisor, opened)
         logger.info("bus opened", sinks=[sub.name for sub in self._subs], capacity=self._common_capacity)
         return self
@@ -171,7 +166,8 @@ class AnyioAdapter:
                 try:
                     await supervisor
                 finally:
-                    self._feed = self._loop = self._thread = self._supervisor = None
+                    self._feed = self._thread = self._supervisor = None
+                    del self.loop
                 logger.info("bus closed", dropped=dict(self._dropped), failed=dict(self._failed))
             case _:
                 return
@@ -200,7 +196,7 @@ class AnyioAdapter:
 
     def publish(self, event: RunEvent) -> None:
         """Queue the event for every sink that takes its phase; from a foreign thread, hop onto the loop first."""
-        loop = self._publish_loop()
+        loop = self.loop
         match threading.get_ident() == self._thread:
             case True:
                 self._publish_local(event)

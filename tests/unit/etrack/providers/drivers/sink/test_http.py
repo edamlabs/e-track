@@ -2,7 +2,7 @@
 
 import json
 from datetime import timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Unpack
 
 import pytest
 from pydantic import SecretStr
@@ -10,10 +10,10 @@ from structlog.testing import capture_logs
 from werkzeug.wrappers import Request, Response
 
 from etrack.infra.config.auth import BearerAuth
-from etrack.infra.config.providers import Encoding
+from etrack.infra.config.providers import Encoding, HttpConfig
 from etrack.infra.errors import SinkError
-from etrack.models.event import EventKind, EventPhase, Outcome, RunView
-from etrack.ports.sink import Refusal, SinkPort
+from etrack.models.event import EventKind, EventPhase, EventView, Outcome, RunEvent, RunView
+from etrack.ports.sink import Item, Refusal, SinkPort
 from etrack.providers.drivers.sink.http import HttpDriver
 from support.endpoint import PATH, fake_endpoint
 from support.port import free_port
@@ -83,11 +83,11 @@ async def test_http_retries_until_accepted(settings: Configure, httpserver: HTTP
 class Keeping(HttpDriver):
     """Keeps what was refused, as a host would."""
 
-    def __init__(self, **given: Any) -> None:
+    def __init__(self, **given: Unpack[HttpConfig]) -> None:
         super().__init__(**given)
         self.refusals: list[tuple[int, Refusal]] = []
 
-    def refused(self, items: Sequence[Any], refusal: Refusal) -> None:
+    def refused(self, items: Sequence[Item], refusal: Refusal) -> None:
         self.refusals.append((len(items), refusal))
 
 
@@ -184,17 +184,17 @@ class ConsentedDriver(HttpDriver):
     view = RunView
     phases = frozenset({EventPhase.END, EventPhase.ERROR})
 
-    def accept(self, view: Any) -> bool:
+    def accept(self, view: EventView) -> bool:
         run = RunView.project(view)
         consented = run.ended and run.attributes["app.consent"] and run.attributes["app.known"]
         return bool(consented) and run.outcome is Outcome.COMPLETED
 
-    def encode(self, view: Any) -> Any:
+    def encode(self, view: EventView) -> Item:
         run = RunView.project(view)
         return {"turn": run.run_id, "user": run.input, "assistant": run.output}
 
 
-def _ended(**attributes: Any) -> Any:
+def _ended(**attributes: object) -> RunEvent:
     return frame(
         9,
         EventPhase.END,
@@ -243,3 +243,11 @@ async def test_http_gate_fails_closed(
 )
 async def test_http_run_view_ended(fields: dict[str, Any], ended: bool) -> None:
     assert RunView.project(frame(**fields)).ended is ended
+
+
+async def test_http_accept_view_without_a_kind(settings: Configure) -> None:
+    class Bare(EventView, frozen=True):
+        """A view that says nothing of what a frame is."""
+
+    assert HttpDriver(**settings("http://sink.test")).accept(Bare())
+    assert not HttpDriver(**settings("http://sink.test", kinds=frozenset({"run"}))).accept(Bare())

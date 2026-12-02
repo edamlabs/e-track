@@ -11,16 +11,22 @@ A node that routes by returning `Command` declares nothing LangGraph can draw un
 (`destinations=` on `add_node`, or a `Command[Literal[...]]` return annotation): LangGraph then draws it to `__end__`
 and leaves its targets unreached. The map cannot be guessed; the nodes no arc reaches are named in a warning instead."""
 
-from typing import Any, ClassVar, Final, Self
+from typing import TYPE_CHECKING, ClassVar, Final, Self
 
 import msgspec
 from langgraph.constants import END, START
+from langgraph.pregel import Pregel
 
 from etrack.infra.errors import SourceError
 from etrack.infra.logger import logger
 from etrack.models.event import EventKind
+from etrack.models.shared.payload import Payload
 from etrack.ports.provider import Isolation, Locality, ProviderSpec, Workload
-from etrack.ports.topology import Topology, TopologyEdge, TopologyNode
+from etrack.ports.topology import ArcViewPort, DrawnPort, Topology, TopologyEdge, TopologyNode
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+
 
 XRAY: Final[bool] = True
 ### the metadata key a node's human label is declared under: `add_node("plan", fn, metadata={"label": "Plan"})`.
@@ -33,8 +39,8 @@ class GraphNode(msgspec.Struct, frozen=True, kw_only=True):
     """A node of `Graph.to_json()`: its id, its data — the runnable's description, a name, or nothing — and metadata."""
 
     id: str
-    data: Any = None
-    metadata: dict[str, Any] | None = None
+    data: Payload | str | None = None
+    metadata: Payload | None = None
 
 
 class GraphEdge(msgspec.Struct, frozen=True, kw_only=True):
@@ -42,7 +48,7 @@ class GraphEdge(msgspec.Struct, frozen=True, kw_only=True):
 
     source: str
     target: str
-    data: Any = None
+    data: Payload | str | None = None
     conditional: bool = False
 
 
@@ -63,13 +69,13 @@ class LanggraphTopologyAdapter:
     ##### PRIVATE #####
 
     @staticmethod
-    def _read_drawable(graph: object) -> Any:
-        match getattr(graph, "get_graph", None):
-            case None:
+    def _read_drawable(graph: object) -> DrawnPort:
+        match graph:
+            case Pregel() as compiled:
+                return compiled.get_graph(xray=XRAY)
+            case _:
                 msg = f"langgraph: {type(graph).__name__} is not a compiled graph (no get_graph)"
                 raise SourceError(msg)
-            case drawable:
-                return drawable(xray=XRAY)
 
     @staticmethod
     def _read_name(node: GraphNode) -> str:
@@ -83,12 +89,12 @@ class LanggraphTopologyAdapter:
                 return node.id
 
     @staticmethod
-    def _read_label(metadata: dict[str, Any] | None) -> str:
+    def _read_label(metadata: Payload | None) -> str:
         """The label a node was declared with, or none."""
         return str((metadata or {}).get(LABEL) or "")
 
     @staticmethod
-    def _read_kind(metadata: dict[str, Any] | None) -> EventKind:
+    def _read_kind(metadata: Payload | None) -> EventKind:
         """The nature a node was declared with, or `NODE`; a value outside the vocabulary is refused."""
         match (metadata or {}).get(KIND):
             case None:
@@ -100,7 +106,7 @@ class LanggraphTopologyAdapter:
                 raise SourceError(msg)
 
     @staticmethod
-    def _read_arcs(arcs: Any) -> tuple[TopologyEdge, ...]:
+    def _read_arcs(arcs: Iterable[ArcViewPort]) -> tuple[TopologyEdge, ...]:
         """The arcs of either reading — LangChain's `Edge` or the export's — under one id scheme."""
         return tuple(
             TopologyEdge(
@@ -114,7 +120,7 @@ class LanggraphTopologyAdapter:
         )
 
     @classmethod
-    def _read_json(cls, graph: dict[str, Any]) -> Topology:
+    def _read_json(cls, graph: Mapping[str, object]) -> Topology:
         try:
             exported = msgspec.convert(graph, GraphJson)
         except msgspec.ValidationError as failure:

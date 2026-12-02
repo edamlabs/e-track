@@ -321,10 +321,18 @@
         },
         "payload": {
           "type": "object",
+          "additionalProperties": {
+            "description": "anything at all",
+            "tsType": "unknown"
+          },
           "default": {}
         },
         "attributes": {
           "type": "object",
+          "additionalProperties": {
+            "description": "anything at all",
+            "tsType": "unknown"
+          },
           "default": {}
         }
       },
@@ -376,6 +384,10 @@
         },
         "params": {
           "type": "object",
+          "additionalProperties": {
+            "description": "anything at all",
+            "tsType": "unknown"
+          },
           "default": {}
         }
       },

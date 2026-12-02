@@ -1,7 +1,7 @@
-"""ops/prometheus: names as Prometheus takes them — a class name as the snake_case a metric is called by."""
+"""ops/lexical: words folded — a class name as the snake_case a metric is called by."""
 
 
-def prometheus_snake(name: str) -> str:
+def lexical_snake(name: str) -> str:
     """`BoundaryCrossed` → `boundary_crossed`; an acronym stays one word: `HTTPRefused` → `http_refused`."""
     marks = [
         index > 0

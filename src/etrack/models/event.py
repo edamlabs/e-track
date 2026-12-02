@@ -13,14 +13,16 @@ whole: it declares an `EventView` with the fields it needs and `project` narrows
 from collections.abc import Callable
 from datetime import UTC, datetime
 from enum import StrEnum, auto
-from typing import Any, Final, Self
+from typing import Final, Self
 
 import msgspec
+
+from etrack.models.shared.payload import Payload
 
 VERSION: Final[int] = 1
 
 ### the project's mask over what a frame carried: a payload in, the payload a sink may see out.
-type Redact = Callable[[dict[str, Any]], dict[str, Any]]
+type Redact = Callable[[Payload], Payload]
 
 
 ##### AXES #####
@@ -105,7 +107,7 @@ class ModelRef(msgspec.Struct, frozen=True, kw_only=True):
 
     provider: str = ""
     name: str = ""
-    params: dict[str, Any] = msgspec.field(default_factory=dict)
+    params: Payload = msgspec.field(default_factory=dict)
 
 
 ### the project's prices: what a model call cost in US dollars, or `None` when the model is not priced. The library
@@ -172,8 +174,19 @@ class RunEvent(EventView, frozen=True, kw_only=True):
     input: str | None = None
     output: str | None = None
     outcome: Outcome | None = None
-    payload: dict[str, Any] = msgspec.field(default_factory=dict)
-    attributes: dict[str, Any] = msgspec.field(default_factory=dict)
+    payload: Payload = msgspec.field(default_factory=dict)
+    attributes: Payload = msgspec.field(default_factory=dict)
+
+    ##### PRIVATE #####
+
+    @staticmethod
+    def _masked_word(said: Payload, key: str) -> str | None:
+        """A declared word as the mask left it: its text, or none when the mask dropped it."""
+        return word if isinstance(word := said.get(key), str) else None
+
+    ############################################################
+
+    ##### PUBLIC #####
 
     @property
     def trace_id(self) -> str:
@@ -191,7 +204,10 @@ class RunEvent(EventView, frozen=True, kw_only=True):
         declared = {key: text for key, text in (("input", self.input), ("output", self.output)) if text is not None}
         said = redact(declared) if declared else {}
         return msgspec.structs.replace(
-            self, payload=redact(self.payload), input=said.get("input"), output=said.get("output")
+            self,
+            payload=redact(self.payload),
+            input=self._masked_word(said, "input"),
+            output=self._masked_word(said, "output"),
         )
 
 
@@ -232,7 +248,7 @@ class RunView(EventView, frozen=True, kw_only=True):
     input: str | None = None
     output: str | None = None
     outcome: Outcome | None = None
-    attributes: dict[str, Any] = msgspec.field(default_factory=dict)
+    attributes: Payload = msgspec.field(default_factory=dict)
 
     @property
     def ended(self) -> bool:

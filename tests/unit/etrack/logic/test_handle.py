@@ -2,7 +2,7 @@
 
 import asyncio
 from enum import StrEnum, auto
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
@@ -13,13 +13,20 @@ from etrack.infra.errors import FactError
 from etrack.logic.api import Tracker
 from etrack.logic.channel import EventChannel
 from etrack.logic.handle import run
-from etrack.models.event import EventKind, EventPhase, Outcome
+from etrack.models.event import EventKind, EventPhase, Outcome, RunScope
 from etrack.models.fact import Fact
 from etrack.providers.adapters.source.langgraph import LanggraphSourceAdapter
 from support.events import by
-from support.graph import state_graph
+from support.graph import NodeFn, state_graph
 from support.model import script, think
 from unit.etrack.conftest import Collector
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from langgraph.graph.state import CompiledStateGraph
+
+    from etrack.ports.source import FoldPort
 
 
 async def _rank() -> str:
@@ -28,7 +35,7 @@ async def _rank() -> str:
         return span
 
 
-def _ranked() -> Any:
+def _ranked() -> CompiledStateGraph:
     async def retrieve(state: MessagesState) -> dict[str, Any]:
         await _rank()
         return {}
@@ -66,7 +73,7 @@ async def test_handle_outside_graph(collector: Collector) -> None:
 
 async def test_handle_sourceless_hangs_from_root(collector: Collector) -> None:
     class Bare:
-        def bind(self, fold: Any, scope: Any, config: dict[str, Any]) -> dict[str, Any]:
+        def bind(self, fold: FoldPort, scope: RunScope, config: Mapping[str, object]) -> Mapping[str, object]:
             return config
 
     tracker = Tracker(EventChannel(collector), Bare())  # ty: ignore[invalid-argument-type]
@@ -91,7 +98,7 @@ async def test_handle_concurrent_runs_apart() -> None:
 
 
 ##### DECLARED #####
-def _spoken() -> Any:
+def _spoken() -> CompiledStateGraph:
     """`speak` answers and declares it; `refine` calls a model after it — the last model call is not what was said."""
 
     async def speak(state: MessagesState) -> dict[str, Any]:
@@ -213,8 +220,8 @@ async def test_handle_fact_refused(value: Fact, match: str) -> None:
 
 ##### COST #####
 async def test_handle_cost_per_node_and_run(collector: Collector) -> None:
-    def calls(*tokens: int) -> Any:
-        async def node(state: MessagesState) -> dict[str, Any]:
+    def calls(*tokens: int) -> NodeFn:
+        async def node(state: MessagesState) -> dict[str, list[object]]:
             _ = [await script(think("r", "t", input_tokens=n)).ainvoke(state["messages"]) for n in tokens]
             return {}
 

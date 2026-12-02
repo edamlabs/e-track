@@ -1,15 +1,18 @@
 """tests/unit/etrack/providers/adapters/topology: a compiled graph with a loop to read."""
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from langgraph.graph import END, START, MessagesState
 
 from support.graph import state_graph
 
+if TYPE_CHECKING:
+    from langgraph.graph.state import CompiledStateGraph
+
 
 @pytest.fixture
-def looped() -> Any:
+def looped() -> CompiledStateGraph:
     """`start → agent → gate`, the gate going back to `agent` or on to `end`."""
 
     def step(state: MessagesState) -> dict[str, Any]:

@@ -9,7 +9,7 @@ from google.auth.transport.requests import AuthorizedSession
 from pydantic import SecretStr
 
 from etrack.infra.auth import AuthSigner
-from etrack.infra.config.auth import BasicAuth, BearerAuth, GoogleAuth, HeadersAuth, NoAuth
+from etrack.infra.config.auth import Auth, BasicAuth, BearerAuth, GoogleAuth, HeadersAuth, NoAuth
 from etrack.infra.errors import AuthError
 from support.credentials import FakeCredentials
 
@@ -24,7 +24,7 @@ from support.credentials import FakeCredentials
     ],
     ids=["none", "headers", "bearer", "basic"],
 )
-async def test_auth_static_kinds(auth: Any, expected: dict[str, str]) -> None:
+async def test_auth_static_kinds(auth: Auth, expected: dict[str, str]) -> None:
     signer = await AuthSigner(auth).ready()
     assert (signer.static(), await signer.headers(), signer.session()) == (expected, expected, None)
 
@@ -42,9 +42,9 @@ async def test_auth_google_refreshes_only_when_due() -> None:
 async def test_auth_google_reads_default_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
     asked: dict[str, Any] = {}
 
-    def default(**kwargs: Any) -> tuple[FakeCredentials, str]:
+    def default(**kwargs: object) -> tuple[FakeCredentials, str]:
         asked.update(kwargs)
-        return FakeCredentials(kwargs["quota_project_id"]), "project"
+        return FakeCredentials(str(kwargs["quota_project_id"])), "project"
 
     monkeypatch.setattr(google.auth, "default", default)
     signer = await AuthSigner(GoogleAuth(quota_project="billing")).ready()
@@ -53,7 +53,7 @@ async def test_auth_google_reads_default_credentials(monkeypatch: pytest.MonkeyP
 
 
 async def test_auth_google_without_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
-    def default(**kwargs: Any) -> None:
+    def default(**kwargs: object) -> None:
         msg = "no ADC"
         raise DefaultCredentialsError(msg)
 

@@ -5,12 +5,13 @@ A source knows its framework and nothing of what follows: it reports each span i
 `FoldPort` behind it orders, parents and stamps them. `bind` takes the host's own run configuration and hands it back
 with the source's hook attached and the run's id pinned, so the framework names the run as the tree does."""
 
-from typing import Any, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
 import msgspec
 
 from etrack.models.event import EventKind, Failure, ModelRef, Part, RunScope, Usage
-from etrack.ports.provider import Provider
+from etrack.models.shared.payload import Payload
+from etrack.ports.provider import ProviderPort
 
 
 ##### VALUES #####
@@ -27,8 +28,8 @@ class Edge(msgspec.Struct, frozen=True, kw_only=True):
     message_id: str = ""
     call_id: str = ""
     model: ModelRef | None = None
-    payload: dict[str, Any] = msgspec.field(default_factory=dict)
-    attributes: dict[str, Any] = msgspec.field(default_factory=dict)
+    payload: Payload = msgspec.field(default_factory=dict)
+    attributes: Payload = msgspec.field(default_factory=dict)
 
 
 ##### PORTS #####
@@ -36,13 +37,13 @@ class Edge(msgspec.Struct, frozen=True, kw_only=True):
 class FoldPort(Protocol):
     """What a source reports to: spans opened, pieces streamed, spans closed, and frames that open and close at once."""
 
+    ##### PUBLIC #####
+
     def open(self, edge: Edge) -> None: ...
 
-    def delta(self, span: str, part: Part, payload: dict[str, Any], call_id: str = "") -> None: ...
+    def delta(self, span: str, part: Part, payload: Payload, call_id: str = "") -> None: ...
 
-    def close(
-        self, span: str, payload: dict[str, Any], usage: Usage | None = None, error: Failure | None = None
-    ) -> None: ...
+    def close(self, span: str, payload: Payload, usage: Usage | None = None, error: Failure | None = None) -> None: ...
 
     def instant(self, edge: Edge) -> None: ...
 
@@ -55,7 +56,7 @@ class LocatePort(Protocol):
 
 
 @runtime_checkable
-class SourcePort[C](Provider, Protocol):
+class SourcePort[C](ProviderPort, Protocol):
     """A framework's run hooked to a fold: the host's config in, the same config with the hook and the run id out."""
 
     def bind(self, fold: FoldPort, scope: RunScope, config: C) -> C: ...

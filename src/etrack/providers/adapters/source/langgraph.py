@@ -12,13 +12,15 @@ root run id, so LangChain, LangSmith and the frames name the run alike."""
 import itertools
 import uuid
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, ClassVar, Final, Self
+from typing import TYPE_CHECKING, ClassVar, Final, Self, Unpack, override
 
-from langchain_core.callbacks import BaseCallbackHandler, BaseCallbackManager
+from langchain_core.callbacks import BaseCallbackHandler, BaseCallbackManager, Callbacks
+from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.outputs import ChatGeneration, ChatGenerationChunk
 from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import var_child_runnable_config
 from langgraph.errors import GraphBubbleUp, GraphInterrupt
-from langgraph.types import Command, Send
+from langgraph.types import Command, Interrupt, Send
 
 from etrack.infra.errors import SourceError
 from etrack.infra.logger import logger
@@ -30,9 +32,12 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
     from uuid import UUID
 
-    from langchain_core.outputs import ChatGenerationChunk, GenerationChunk, LLMResult
+    from langchain_core.documents import Document
+    from langchain_core.outputs import Generation, GenerationChunk, LLMResult
 
     from etrack.models.event import RunScope
+    from etrack.models.providers import EdgeFields
+    from etrack.models.shared.payload import Payload
     from etrack.ports.source import FoldPort
 
 ### deepagents launches every subagent through one tool; its `subagent_type` argument names the subagent.
@@ -81,13 +86,16 @@ class LanggraphHandler(BaseCallbackHandler):
         return run.hex if run else ""
 
     @staticmethod
-    def _common_name(serialized: dict[str, Any] | None, kwargs: dict[str, Any], fallback: str) -> str:
+    def _common_name(serialized: Mapping[str, object] | None, kwargs: Mapping[str, object], fallback: str) -> str:
         """A runnable's name: the one LangChain passes, the serialized one, the last segment of its class path."""
         known = serialized or {}
-        return str(kwargs.get("name") or known.get("name") or (known.get("id") or [fallback])[-1])
+        path = known.get("id")
+        return str(
+            kwargs.get("name") or known.get("name") or (path[-1] if isinstance(path, list) and path else fallback)
+        )
 
     @staticmethod
-    def _common_meta(metadata: dict[str, Any] | None) -> tuple[str, str, int | None]:
+    def _common_meta(metadata: Mapping[str, object] | None) -> tuple[str, str, int | None]:
         meta = metadata or {}
         step = meta.get("langgraph_step")
         return (
@@ -97,7 +105,7 @@ class LanggraphHandler(BaseCallbackHandler):
         )
 
     @staticmethod
-    def _common_lift(metadata: dict[str, Any] | None) -> dict[str, Any]:
+    def _common_lift(metadata: Mapping[str, object] | None) -> Payload:
         """The run's own facts the host put in its metadata under `app.` (versions, tenant…): the root span carries them."""
         return {key: value for key, value in (metadata or {}).items() if key.startswith(LIFTED)}
 
@@ -107,8 +115,8 @@ class LanggraphHandler(BaseCallbackHandler):
         parent: UUID | None,
         kind: EventKind | None,
         name: str,
-        metadata: dict[str, Any] | None,
-        **fields: Any,
+        metadata: Mapping[str, object] | None,
+        **fields: Unpack[EdgeFields],
     ) -> None:
         node, ns, step = self._common_meta(metadata)
         self._fold.open(
@@ -129,72 +137,81 @@ class LanggraphHandler(BaseCallbackHandler):
         match error:
             case GraphInterrupt():
                 self._fold.close(span, {"interrupted": True})
-                self._chain_interrupt(span, error)
+                self._common_interrupt(span, error)
             case GraphBubbleUp():
                 self._fold.close(span, {"bubbled": type(error).__name__})
             case _:
                 self._fold.close(span, {}, error=Failure(type=type(error).__name__, message=str(error)))
 
-    def _chain_interrupt(self, span: str, error: GraphInterrupt) -> None:
+    @staticmethod
+    def _common_stop(stop: object) -> Payload:
+        """What an interrupt asks, and under which id: a raw value stands for itself, with no id."""
+        match stop:
+            case Interrupt(value=value, id=ident):
+                return {"value": value, "id": str(ident)}
+            case _:
+                return {"value": stop, "id": ""}
+
+    def _common_interrupt(self, span: str, error: GraphInterrupt) -> None:
         ### every ancestor sees the same exception: the first close is the innermost span, the one frame is emitted there.
         match id(error) in self._interrupted:
             case True:
                 pass
             case _:
                 self._interrupted.add(id(error))
-                stops: Sequence[Any] = error.args[0] if error.args else ()
-                values = [getattr(stop, "value", stop) for stop in stops]
-                ids = [str(getattr(stop, "id", "")) for stop in stops]
+                stops = error.args[0] if error.args else ()
+                asked = [self._common_stop(stop) for stop in stops]
                 edge = Edge(
                     id=f"{span}:interrupt",
                     parent=span,
                     kind=EventKind.INTERRUPT,
                     name="interrupt",
-                    payload={"value": values},
-                    attributes={"etrack.interrupt.ids": ids},
+                    payload={"value": [stop["value"] for stop in asked]},
+                    attributes={"etrack.interrupt.ids": [stop["id"] for stop in asked]},
                 )
                 self._fold.instant(edge)
 
     @staticmethod
-    def _chain_goto(goto: Any) -> list[str]:
+    def _on_chain_end_goto(goto: object) -> list[str]:
         match goto:
             case Send() as send:
                 return [send.node]
             case str() as node:
                 return [node]
-            case targets:
-                return [node for target in targets for node in LanggraphHandler._chain_goto(target)]
+            case [*targets]:
+                return [node for target in targets for node in LanggraphHandler._on_chain_end_goto(target)]
+            case _:
+                return []
 
     @staticmethod
-    def _chain_route(outputs: Any) -> dict[str, Any]:
+    def _on_chain_end_route(outputs: object) -> Payload:
         """What a chain left: the keys it wrote, and where it sent the run when it returned `Command`s."""
         match outputs:
             case dict():
                 return {"keys": sorted(outputs)}
             case Command() as command:
-                return LanggraphHandler._chain_route([command])
-            case [Command(), *_] as commands:
+                return LanggraphHandler._on_chain_end_route([command])
+            case [Command(), *_] as raw:
+                commands = [command for command in raw if isinstance(command, Command)]
                 updates = [command.update for command in commands]
                 keys = {key for update in updates for key in (dict(update) if update else {})}
-                goto = [node for command in commands for node in LanggraphHandler._chain_goto(command.goto)]
+                goto = [node for command in commands for node in LanggraphHandler._on_chain_end_goto(command.goto)]
                 return {"keys": sorted(keys), "goto": goto}
             case _:
                 return {"keys": []}
 
     @staticmethod
-    def _llm_blocks(message: Any) -> list[dict[str, Any]]:
-        return list(getattr(message, "content_blocks", None) or [])
+    def _common_blocks(message: BaseMessage) -> list[Payload]:
+        return list(message.content_blocks)
 
     @staticmethod
-    def _llm_join(blocks: list[dict[str, Any]], kind: str) -> str:
+    def _on_llm_end_join(blocks: Sequence[Mapping[str, object]], kind: str) -> str:
         return "".join(str(block.get(kind, "")) for block in blocks if block.get("type") == kind)
 
     @staticmethod
-    def _llm_usage(message: Any) -> Usage | None:
-        match getattr(message, "usage_metadata", None):
-            case None:
-                return None
-            case usage:
+    def _on_llm_end_usage(message: BaseMessage | None) -> Usage | None:
+        match message:
+            case AIMessage(usage_metadata=usage) if usage is not None:
                 inputs, outputs = usage.get("input_token_details", {}), usage.get("output_token_details", {})
                 return Usage(
                     input_tokens=usage.get("input_tokens", 0),
@@ -204,9 +221,11 @@ class LanggraphHandler(BaseCallbackHandler):
                     cache_read_tokens=inputs.get("cache_read", 0),
                     cache_write_tokens=inputs.get("cache_creation", 0),
                 )
+            case _:
+                return None
 
     @staticmethod
-    def _llm_model(metadata: dict[str, Any] | None, fallback: str) -> ModelRef:
+    def _common_model(metadata: Mapping[str, object] | None, fallback: str) -> ModelRef:
         meta = metadata or {}
         params = {key.removeprefix("ls_"): meta[key] for key in PARAMS if key in meta}
         return ModelRef(
@@ -214,13 +233,13 @@ class LanggraphHandler(BaseCallbackHandler):
         )
 
     @staticmethod
-    def _llm_token(token: str | list[str | dict[str, Any]]) -> list[dict[str, Any]]:
+    def _on_llm_new_token_blocks(token: str | list[str | dict[str, object]]) -> list[Payload]:
         """A bare token as content blocks: a string is text, a list is its parts — strings as text, dicts as blocks."""
         parts = [token] if isinstance(token, str) else token
         return [{"type": "text", "text": part} if isinstance(part, str) else part for part in parts]
 
     @staticmethod
-    def _llm_piece(block: dict[str, Any]) -> tuple[Part, dict[str, Any], str] | None:
+    def _on_llm_new_token_piece(block: Mapping[str, object]) -> tuple[Part, Payload, str] | None:
         """A content block as a typed piece: text, reasoning and tool calls by their delta, media whole; empty words: none."""
         kind = str(block.get("type", ""))
         part = PARTS.get(kind, Part.CUSTOM)
@@ -234,25 +253,47 @@ class LanggraphHandler(BaseCallbackHandler):
                 named = {"name": block["name"]} if block.get("name") else {}
                 return part, {"delta": block.get(field, ""), **named}, str(block.get("id") or "")
 
-    def _llm_open(
-        self, run: UUID, parent: UUID | None, metadata: dict[str, Any] | None, name: str, inputs: Any
+    @staticmethod
+    def _on_llm_end_message(generation: Generation | None) -> BaseMessage | None:
+        match generation:
+            case ChatGeneration(message=message):
+                return message
+            case _:
+                return None
+
+    @staticmethod
+    def _on_llm_end_calls(message: BaseMessage | None) -> list[Payload]:
+        match message:
+            case AIMessage(tool_calls=calls):
+                return [
+                    {"id": call.get("id", ""), "name": call.get("name", ""), "args": call.get("args", {})}
+                    for call in calls
+                ]
+            case _:
+                return []
+
+    def _common_llm(
+        self, run: UUID, parent: UUID | None, metadata: Mapping[str, object] | None, name: str, inputs: object
     ) -> None:
-        model = self._llm_model(metadata, name)
+        model = self._common_model(metadata, name)
         self._common_open(run, parent, EventKind.LLM, model.name, metadata, model=model, payload={"input": inputs})
 
     ############################################################
 
+    ##### PUBLIC #####
+
     ##### CHAINS #####
 
+    @override
     def on_chain_start(
         self,
-        serialized: dict[str, Any] | None,
-        inputs: dict[str, Any] | Any,
+        serialized: Mapping[str, object] | None,
+        inputs: object,
         *,
         run_id: UUID,
         parent_run_id: UUID | None = None,
-        metadata: dict[str, Any] | None = None,
-        **kwargs: Any,
+        metadata: Mapping[str, object] | None = None,
+        **kwargs: object,
     ) -> None:
         name = str(kwargs.get("name") or (serialized or {}).get("name", ""))
         meta = metadata or {}
@@ -272,81 +313,92 @@ class LanggraphHandler(BaseCallbackHandler):
             case _:
                 self._common_open(run_id, parent_run_id, None, name, metadata)
 
-    def on_chain_end(self, outputs: dict[str, Any] | Any, *, run_id: UUID, **kwargs: Any) -> None:
-        self._fold.close(self._common_hex(run_id), self._chain_route(outputs))
+    @override
+    def on_chain_end(self, outputs: object, *, run_id: UUID, **kwargs: object) -> None:
+        self._fold.close(self._common_hex(run_id), self._on_chain_end_route(outputs))
 
-    def on_chain_error(self, error: BaseException, *, run_id: UUID, **kwargs: Any) -> None:
+    @override
+    def on_chain_error(self, error: BaseException, *, run_id: UUID, **kwargs: object) -> None:
         self._common_failure(run_id, error)
 
     ##### MODELS #####
 
+    @override
     def on_chat_model_start(
         self,
-        serialized: dict[str, Any] | None,
-        messages: list[list[Any]],
+        serialized: Mapping[str, object] | None,
+        messages: list[list[BaseMessage]],
         *,
         run_id: UUID,
         parent_run_id: UUID | None = None,
-        metadata: dict[str, Any] | None = None,
-        **kwargs: Any,
+        metadata: Mapping[str, object] | None = None,
+        **kwargs: object,
     ) -> None:
         inputs = [{"role": message.type, "content": message.content} for batch in messages for message in batch]
-        self._llm_open(run_id, parent_run_id, metadata, self._common_name(serialized, kwargs, "model"), inputs)
+        self._common_llm(run_id, parent_run_id, metadata, self._common_name(serialized, kwargs, "model"), inputs)
 
+    @override
     def on_llm_start(
         self,
-        serialized: dict[str, Any] | None,
+        serialized: Mapping[str, object] | None,
         prompts: list[str],
         *,
         run_id: UUID,
         parent_run_id: UUID | None = None,
-        metadata: dict[str, Any] | None = None,
-        **kwargs: Any,
+        metadata: Mapping[str, object] | None = None,
+        **kwargs: object,
     ) -> None:
-        self._llm_open(run_id, parent_run_id, metadata, self._common_name(serialized, kwargs, "llm"), list(prompts))
+        self._common_llm(run_id, parent_run_id, metadata, self._common_name(serialized, kwargs, "llm"), list(prompts))
 
+    @override
     def on_llm_new_token(
         self,
-        token: str | list[str | dict[str, Any]],
+        token: str | list[str | dict[str, object]],
         *,
         chunk: GenerationChunk | ChatGenerationChunk | None = None,
         run_id: UUID,
         parent_run_id: UUID | None = None,
         tags: list[str] | None = None,
-        **kwargs: Any,
+        **kwargs: object,
     ) -> None:
-        message = getattr(chunk, "message", None)
-        blocks = self._llm_blocks(message) if message is not None else self._llm_token(token)
-        pieces = [piece for block in blocks if (piece := self._llm_piece(block))]
+        match chunk:
+            case ChatGenerationChunk(message=message):
+                blocks = self._common_blocks(message)
+            case _:
+                blocks = self._on_llm_new_token_blocks(token)
+        pieces = [piece for block in blocks if (piece := self._on_llm_new_token_piece(block))]
         _ = [self._fold.delta(self._common_hex(run_id), part, payload, call_id=call) for part, payload, call in pieces]
 
-    def on_llm_end(self, response: LLMResult, *, run_id: UUID, **kwargs: Any) -> None:
+    @override
+    def on_llm_end(self, response: LLMResult, *, run_id: UUID, **kwargs: object) -> None:
         generation = next(itertools.chain.from_iterable(response.generations), None)
-        message = getattr(generation, "message", None)
-        blocks = self._llm_blocks(message)
-        text = self._llm_join(blocks, "text") or str(getattr(generation, "text", "") or "")
-        calls = [
-            {"id": call.get("id", ""), "name": call.get("name", ""), "args": call.get("args", {})}
-            for call in getattr(message, "tool_calls", None) or []
-        ]
-        payload = {"text": text, "reasoning": self._llm_join(blocks, "reasoning"), "tool_calls": calls}
-        self._fold.close(self._common_hex(run_id), payload, usage=self._llm_usage(message))
+        message = self._on_llm_end_message(generation)
+        blocks = self._common_blocks(message) if message is not None else []
+        text = self._on_llm_end_join(blocks, "text") or str((generation.text if generation else "") or "")
+        payload = {
+            "text": text,
+            "reasoning": self._on_llm_end_join(blocks, "reasoning"),
+            "tool_calls": self._on_llm_end_calls(message),
+        }
+        self._fold.close(self._common_hex(run_id), payload, usage=self._on_llm_end_usage(message))
 
-    def on_llm_error(self, error: BaseException, *, run_id: UUID, **kwargs: Any) -> None:
+    @override
+    def on_llm_error(self, error: BaseException, *, run_id: UUID, **kwargs: object) -> None:
         self._common_failure(run_id, error)
 
     ##### TOOLS #####
 
+    @override
     def on_tool_start(
         self,
-        serialized: dict[str, Any] | None,
+        serialized: Mapping[str, object] | None,
         input_str: str,
         *,
         run_id: UUID,
         parent_run_id: UUID | None = None,
-        metadata: dict[str, Any] | None = None,
-        inputs: dict[str, Any] | None = None,
-        **kwargs: Any,
+        metadata: Mapping[str, object] | None = None,
+        inputs: Mapping[str, object] | None = None,
+        **kwargs: object,
     ) -> None:
         tool = str(kwargs.get("name") or (serialized or {}).get("name") or "tool")
         args = inputs if inputs is not None else input_str
@@ -366,39 +418,47 @@ class LanggraphHandler(BaseCallbackHandler):
                     run_id, parent_run_id, EventKind.TOOL, tool, metadata, call_id=call, payload={"input": args}
                 )
 
-    def on_tool_end(self, output: Any, *, run_id: UUID, **kwargs: Any) -> None:
-        self._fold.close(self._common_hex(run_id), {"output": getattr(output, "content", output)})
+    @override
+    def on_tool_end(self, output: object, *, run_id: UUID, **kwargs: object) -> None:
+        match output:
+            case BaseMessage(content=content):
+                self._fold.close(self._common_hex(run_id), {"output": content})
+            case _:
+                self._fold.close(self._common_hex(run_id), {"output": output})
 
-    def on_tool_error(self, error: BaseException, *, run_id: UUID, **kwargs: Any) -> None:
+    @override
+    def on_tool_error(self, error: BaseException, *, run_id: UUID, **kwargs: object) -> None:
         self._common_failure(run_id, error)
 
     ##### RETRIEVERS #####
 
+    @override
     def on_retriever_start(
         self,
-        serialized: dict[str, Any] | None,
+        serialized: Mapping[str, object] | None,
         query: str,
         *,
         run_id: UUID,
         parent_run_id: UUID | None = None,
-        metadata: dict[str, Any] | None = None,
-        **kwargs: Any,
+        metadata: Mapping[str, object] | None = None,
+        **kwargs: object,
     ) -> None:
         name = str(kwargs.get("name") or (serialized or {}).get("name") or "retriever")
         self._common_open(run_id, parent_run_id, EventKind.RETRIEVAL, name, metadata, payload={"query": query})
 
-    def on_retriever_end(self, documents: Sequence[Any], *, run_id: UUID, **kwargs: Any) -> None:
-        found = [
-            {"content": getattr(doc, "page_content", ""), "metadata": getattr(doc, "metadata", {})} for doc in documents
-        ]
+    @override
+    def on_retriever_end(self, documents: Sequence[Document], *, run_id: UUID, **kwargs: object) -> None:
+        found = [{"content": doc.page_content, "metadata": doc.metadata} for doc in documents]
         self._fold.close(self._common_hex(run_id), {"documents": found})
 
-    def on_retriever_error(self, error: BaseException, *, run_id: UUID, **kwargs: Any) -> None:
+    @override
+    def on_retriever_error(self, error: BaseException, *, run_id: UUID, **kwargs: object) -> None:
         self._common_failure(run_id, error)
 
     ##### CUSTOM #####
 
-    def on_custom_event(self, name: str, data: Any, *, run_id: UUID, **kwargs: Any) -> None:
+    @override
+    def on_custom_event(self, name: str, data: object, *, run_id: UUID, **kwargs: object) -> None:
         """`dispatch_custom_event` from a node or a tool: one CUSTOM frame under the span that dispatched it."""
         span = self._common_hex(run_id)
         edge = Edge(
@@ -425,7 +485,7 @@ class LanggraphSourceAdapter:
     ##### PRIVATE #####
 
     @staticmethod
-    def _bind_callbacks(handler: LanggraphHandler, callbacks: Any) -> Any:
+    def _bind_callbacks(handler: LanggraphHandler, callbacks: Callbacks) -> Callbacks:
         match callbacks:
             case None:
                 return [handler]
@@ -440,7 +500,7 @@ class LanggraphSourceAdapter:
                 raise SourceError(msg)
 
     @staticmethod
-    def _locate_parent(callbacks: Any) -> str:
+    def _locate_parent(callbacks: Callbacks) -> str:
         match callbacks:
             case BaseCallbackManager(parent_run_id=uuid.UUID() as parent):
                 return parent.hex

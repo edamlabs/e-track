@@ -17,7 +17,7 @@ only what it was built with."""
 
 import logging
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Final
 
 import msgspec
 import structlog
@@ -29,14 +29,14 @@ from etrack.models.event import EventPhase, EventView, LogView, RunEvent
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from structlog.typing import EventDict, WrappedLogger
+    from structlog.typing import EventDict, FilteringBoundLogger, WrappedLogger
 
     from etrack.ports.bus import BusPort
 
 EVENT: Final[str] = "run.event"
 ### structlog's own keys, never fields of the record.
 RESERVED: Final[frozenset[str]] = frozenset({"event", "_record"})
-EMPTY: Final[tuple[object, ...]] = (None, "")
+EMPTY: Final[tuple[str | None, ...]] = (None, "")
 LEVELS: Final[Mapping[EventPhase, int]] = MappingProxyType(
     {
         EventPhase.START: logging.INFO,
@@ -66,8 +66,8 @@ class EventChannel:
         self._strict = strict
         self._fields = frozenset(field.name for field in msgspec.structs.fields(model))
         self._forward = forward
-        self._host: Any = structlog.get_logger(NAME)
-        self._log: Any = structlog.wrap_logger(
+        self._host: FilteringBoundLogger = structlog.get_logger(NAME)
+        self._log: FilteringBoundLogger = structlog.wrap_logger(
             structlog.ReturnLogger(),
             processors=[
                 structlog.contextvars.merge_contextvars,
@@ -99,7 +99,7 @@ class EventChannel:
                 record = self._emit_convert({**known, "attributes": merged})
         return {"event": event_dict.get("event", EVENT), "_record": record}
 
-    def _emit_convert(self, fields: dict[str, Any]) -> RunEvent:
+    def _emit_convert(self, fields: Mapping[str, object]) -> RunEvent:
         try:
             return msgspec.convert(fields, self._model)
         except msgspec.ValidationError as failure:
@@ -138,7 +138,7 @@ class EventChannel:
     ##### PUBLIC #####
 
     @property
-    def log(self) -> Any:
+    def log(self) -> FilteringBoundLogger:
         """The channel as a logger: `log.info("run.event", **reserved_keys)` validates, publishes and forwards."""
         return self._log
 

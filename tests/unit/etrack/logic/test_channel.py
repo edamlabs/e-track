@@ -51,7 +51,7 @@ async def test_channel_model_subclass(collector: Collector, keys: dict[str, Any]
     channel = EventChannel(collector, model=AppEvent)
     channel.log.info(EVENT, **keys, tenant="acme")
     assert channel.model is AppEvent
-    assert collector.events[0].tenant == "acme"  # ty: ignore[unresolved-attribute]
+    assert msgspec.structs.asdict(collector.events[0])["tenant"] == "acme"
     assert collector.events[0].attributes == {}
 
 
@@ -63,7 +63,8 @@ async def test_channel_forward_level(collector: Collector, phase: EventPhase) ->
     assert line["log_level"] == logging.getLevelName(LEVELS[phase]).lower()
     assert (line["event"], line["id"]) == (EVENT, "s0")
     assert "payload" not in line
-    assert "parent" not in line  # empty fields stay off the line
+    ### empty fields stay off the line.
+    assert "parent" not in line
 
 
 async def test_channel_forward_off(collector: Collector) -> None:

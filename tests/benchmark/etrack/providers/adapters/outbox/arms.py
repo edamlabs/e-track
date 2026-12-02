@@ -14,7 +14,7 @@ import statistics
 import time
 from pathlib import Path
 
-import aiosqlite  # ty: ignore[unresolved-import]
+import aiosqlite  # ty: ignore[import-not-found]
 
 from etrack.providers.adapters.outbox.sqlite import SqliteAdapter, Statement
 

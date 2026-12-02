@@ -3,12 +3,17 @@
 A topology adapter reads a framework's compiled graph into these values; the layout processor places them. `rank` is
 the step from the entry, `lane` the slot within it; `loop` marks the arc that closes a cycle against the flow."""
 
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 import msgspec
 
 from etrack.models.event import EventKind
-from etrack.ports.provider import Provider
+from etrack.ports.provider import ProviderPort
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
+    from etrack.models.shared.payload import Payload
 
 
 ##### VALUES #####
@@ -49,7 +54,58 @@ class Topology(msgspec.Struct, frozen=True, kw_only=True):
 
 ##### PORT #####
 @runtime_checkable
-class TopologyPort(Provider, Protocol):
+class TopologyPort(ProviderPort, Protocol):
     """A framework's compiled graph read as a topology, unplaced."""
 
     def read(self, graph: object) -> Topology: ...
+
+
+class StringifiablePort(Protocol):
+    """Whatever renders as text: an arc's data is a branch name, a count, or nothing to say."""
+
+    def __str__(self) -> str: ...
+
+
+@runtime_checkable
+class ArcViewPort(Protocol):
+    """What a topology adapter reads of an arc, whichever reading it comes from: its ends, its branch, its kind."""
+
+    ##### PUBLIC #####
+
+    @property
+    def source(self) -> str: ...
+
+    @property
+    def target(self) -> str: ...
+
+    @property
+    def data(self) -> StringifiablePort | None: ...
+
+    @property
+    def conditional(self) -> bool: ...
+
+
+@runtime_checkable
+class DrawnNodePort(Protocol):
+    """What a topology adapter reads of a node of a compiled graph: its name and the metadata it was declared with."""
+
+    ##### PUBLIC #####
+
+    @property
+    def name(self) -> str: ...
+
+    @property
+    def metadata(self) -> Payload | None: ...
+
+
+@runtime_checkable
+class DrawnPort(Protocol):
+    """What a topology adapter reads of a compiled graph's drawing: its nodes by id, its arcs."""
+
+    ##### PUBLIC #####
+
+    @property
+    def nodes(self) -> Mapping[str, DrawnNodePort]: ...
+
+    @property
+    def edges(self) -> Sequence[ArcViewPort]: ...

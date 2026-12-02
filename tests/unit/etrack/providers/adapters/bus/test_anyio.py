@@ -12,12 +12,13 @@ import pytest
 from etrack.infra.config.providers import AnyioConfig
 from etrack.infra.errors import BusError
 from etrack.models.event import EventPhase, LogView, RunEvent
-from etrack.ports.bus import BusPort
+from etrack.ports.bus import BusPort, Select
 from etrack.providers.adapters.bus.anyio import AnyioAdapter
 from support.wait import eventually
 from unit.etrack.conftest import BrokenSink, RecordingSink, SlowSink, frame
 
 if TYPE_CHECKING:
+    from etrack.models.shared.payload import Payload
     from unit.etrack.providers.adapters.bus.conftest import EndsOnly
 
 
@@ -30,7 +31,7 @@ async def test_anyio_delivers_in_order(recording: RecordingSink) -> None:
     bus.subscribe(recording)
     async with bus:
         _ = [bus.publish(frame(seq)) for seq in range(50)]
-    assert [view.seq for view in recording.views] == list(range(50))  # ty: ignore[unresolved-attribute]
+    assert [view.seq for view in recording.events] == list(range(50))
 
 
 async def test_anyio_subscribe_after_open(recording: RecordingSink) -> None:
@@ -74,9 +75,9 @@ async def test_anyio_slow_sink_never_blocks() -> None:
     [(lambda event: event, 2), (lambda event: None, 0), (lambda event: event if event.seq else None, 1)],
     ids=["keep", "drop", "pick"],
 )
-async def test_anyio_select(recording: RecordingSink, verdict: object, expected: int) -> None:
+async def test_anyio_select(recording: RecordingSink, verdict: Select, expected: int) -> None:
     async with AnyioAdapter() as bus:
-        bus.subscribe(recording, select=verdict)  # ty: ignore[invalid-argument-type]
+        bus.subscribe(recording, select=verdict)
         bus.publish(frame(0))
         bus.publish(frame(1))
     assert len(recording.views) == expected
@@ -89,21 +90,21 @@ async def test_anyio_select_transforms(recording: RecordingSink) -> None:
     async with AnyioAdapter() as bus:
         bus.subscribe(recording, select=rename)
         bus.publish(frame())
-    assert recording.views[0].name == "renamed"  # ty: ignore[unresolved-attribute]
+    assert recording.events[0].name == "renamed"
 
 
 async def test_anyio_redact_per_sink(recording: RecordingSink) -> None:
     clear = RecordingSink()
 
-    def mask(payload: dict[str, object]) -> dict[str, object]:
+    def mask(payload: Payload) -> Payload:
         return dict.fromkeys(payload, "***")
 
     async with AnyioAdapter() as bus:
         bus.subscribe(recording, redact=mask)
         bus.subscribe(clear)
         bus.publish(frame(payload={"said": "mi DNI"}, output="hola"))
-    assert (recording.views[0].payload, recording.views[0].output) == ({"said": "***"}, "***")  # ty: ignore[unresolved-attribute]
-    assert (clear.views[0].payload, clear.views[0].output) == ({"said": "mi DNI"}, "hola")  # ty: ignore[unresolved-attribute]
+    assert (recording.events[0].payload, recording.events[0].output) == ({"said": "***"}, "***")
+    assert (clear.events[0].payload, clear.events[0].output) == ({"said": "mi DNI"}, "hola")
 
 
 async def test_anyio_foreign_thread(recording: RecordingSink) -> None:
@@ -113,7 +114,7 @@ async def test_anyio_foreign_thread(recording: RecordingSink) -> None:
         worker.start()
         await anyio.to_thread.run_sync(worker.join)
         await anyio.sleep(0.01)
-    assert sorted(view.seq for view in recording.views) == list(range(10))  # ty: ignore[unresolved-attribute]
+    assert sorted(view.seq for view in recording.events) == list(range(10))
 
 
 async def test_anyio_repeated_names(recording: RecordingSink) -> None:
@@ -173,7 +174,7 @@ async def test_anyio_enter_exit_in_different_tasks(recording: RecordingSink) -> 
     await asyncio.create_task(bus.__aenter__())
     _ = [bus.publish(frame(seq)) for seq in range(20)]
     await asyncio.create_task(bus.__aexit__(None, None, None))
-    assert [view.seq for view in recording.views] == list(range(20))  # ty: ignore[unresolved-attribute]
+    assert [view.seq for view in recording.events] == list(range(20))
     assert not await bus.health()
 
 

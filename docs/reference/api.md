@@ -62,7 +62,7 @@ generated reference under **Reference** in the navigation.
 | `SignerPort` | `from etrack.ports.sink import SignerPort` | an identity that signs a driver's requests |
 | `TopologyPort` | `from etrack.ports.topology import TopologyPort` | a graph reader for another framework |
 | `ServerPort` | `from etrack.ports.server import ServerPort` | another embedded server |
-| `Provider`, `ProviderSpec` | `from etrack.ports.provider import Provider, ProviderSpec` | the lifecycle every provider shares: `async with`, `health()`, `spec` |
+| `ProviderPort`, `ProviderSpec` | `from etrack.ports.provider import ProviderPort, ProviderSpec` | the lifecycle every provider shares: `async with`, `health()`, `spec` |
 
 ## Settings and errors
 

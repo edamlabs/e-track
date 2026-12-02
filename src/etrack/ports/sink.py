@@ -12,13 +12,18 @@ from typing import TYPE_CHECKING, ClassVar, Protocol, runtime_checkable
 
 import msgspec
 
-from etrack.models.event import RunEvent
-from etrack.ports.provider import Provider
+from etrack.models.event import EventKind, RunEvent
+from etrack.ports.provider import ProviderPort
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Mapping
 
     from etrack.models.event import EventPhase, EventView
+    from etrack.models.shared.payload import Payload
+
+
+### What an event becomes in a batch: a value msgspec encodes — a struct, a mapping, or the stored bytes (`Raw`).
+type Item = msgspec.Struct | Payload | msgspec.Raw
 
 
 ##### VALUES #####
@@ -51,7 +56,7 @@ class LiveSummary(msgspec.Struct, frozen=True, kw_only=True):
 
 
 @runtime_checkable
-class SinkPort(Provider, Protocol):
+class SinkPort(ProviderPort, Protocol):
     """A consumer of views: what it reads, which phases reach it, and the one call that delivers."""
 
     view: ClassVar[type[EventView]]
@@ -75,3 +80,11 @@ class WatchPort(Protocol):
     def watch(self, thread: str, after: int = -1) -> AsyncIterator[LiveFrame]: ...
 
     def threads(self) -> tuple[LiveSummary, ...]: ...
+
+
+@runtime_checkable
+class KindViewPort(Protocol):
+    """A view that says what each frame is: a sink may keep only some kinds."""
+
+    @property
+    def kind(self) -> EventKind: ...

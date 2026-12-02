@@ -30,6 +30,7 @@ from support.port import free_port
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Awaitable, Callable
 
+    from langgraph.graph.state import CompiledStateGraph
     from playwright.async_api import Browser, Page
 
 type Run = Callable[..., Awaitable[None]]
@@ -49,7 +50,7 @@ def canvas_agent() -> Callable[[], Any]:
         await asyncio.sleep(SLOW)
         return "seg:Poliza"
 
-    def build() -> Any:
+    def build() -> CompiledStateGraph:
         return create_deep_agent(
             model=script(
                 call("task", "c1", subagent_type="ontologo", description="resolve Poliza"),

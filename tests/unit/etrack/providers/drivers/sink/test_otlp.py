@@ -224,7 +224,7 @@ async def test_otlp_delta_is_logged_not_spanned(
     ],
     ids=["str", "int", "bool", "float", "json", "unknown"],
 )
-async def test_otlp_flat(value: Any, expected: Any) -> None:
+async def test_otlp_flat(value: object, expected: str | bool | int | float) -> None:
     assert OtlpDriver._common_flat(value) == expected
 
 

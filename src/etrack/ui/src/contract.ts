@@ -154,8 +154,18 @@ export interface RunEvent {
   input?: string | null;
   output?: string | null;
   outcome?: Outcome | null;
-  payload?: {};
-  attributes?: {};
+  payload?: {
+    /**
+     * anything at all
+     */
+    [k: string]: unknown;
+  };
+  attributes?: {
+    /**
+     * anything at all
+     */
+    [k: string]: unknown;
+  };
 }
 /**
  * Which model served a call: the provider, the model's name, and the request parameters worth keeping.
@@ -166,7 +176,12 @@ export interface RunEvent {
 export interface ModelRef {
   provider?: string;
   name?: string;
-  params?: {};
+  params?: {
+    /**
+     * anything at all
+     */
+    [k: string]: unknown;
+  };
 }
 /**
  * Tokens a model call spent, by kind, and its cost when known; on a NODE's or a RUN's END, the total of every model

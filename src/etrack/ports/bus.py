@@ -11,7 +11,7 @@ from enum import StrEnum, auto
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from etrack.models.event import Redact, RunEvent
-from etrack.ports.provider import Provider
+from etrack.ports.provider import ProviderPort
 
 if TYPE_CHECKING:
     from etrack.ports.sink import SinkPort
@@ -29,8 +29,10 @@ class Delivery(StrEnum):
 
 
 @runtime_checkable
-class BusPort(Provider, Protocol):
+class BusPort(ProviderPort, Protocol):
     """Publish without waiting, subscribe a sink with its policy, and count what each sink lost."""
+
+    ##### PUBLIC #####
 
     def publish(self, event: RunEvent) -> None: ...
 

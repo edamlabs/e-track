@@ -7,16 +7,17 @@ its own, `fact_<name>`, split by the fields its class marks as labels. The regis
 collide. Prometheus scrapes `app` — mount it in the host (`/metrics`) or serve it with `GranianAdapter` — and Grafana
 reads Prometheus. Names stay bounded: a span's name is its node, tool or model, never a free text."""
 
-from typing import TYPE_CHECKING, Any, ClassVar, Final, Self, Unpack
+from typing import TYPE_CHECKING, ClassVar, Final, Self, Unpack
 
 import msgspec
 from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram, make_asgi_app
 
-from etrack.infra import defaults
+from etrack.infra.defaults import defaults
 from etrack.infra.logger import logger
 from etrack.models.event import EventKind, EventPhase, EventView, Failure, ModelRef, Usage
 from etrack.models.fact import FACT, LABELS
-from etrack.ops.prometheus import prometheus_snake
+from etrack.models.shared.payload import Payload
+from etrack.ops.lexical import lexical_snake
 from etrack.ports.provider import Isolation, Locality, ProviderSpec, Workload
 
 if TYPE_CHECKING:
@@ -38,8 +39,8 @@ class PrometheusView(EventView, frozen=True, kw_only=True):
     model: ModelRef | None = None
     usage: Usage | None = None
     error: Failure | None = None
-    payload: dict[str, Any] = msgspec.field(default_factory=dict)
-    attributes: dict[str, Any] = msgspec.field(default_factory=dict)
+    payload: Payload = msgspec.field(default_factory=dict)
+    attributes: Payload = msgspec.field(default_factory=dict)
 
 
 class PrometheusAdapter:
@@ -95,9 +96,9 @@ class PrometheusAdapter:
         _ = view.kind is EventKind.RUN and self._active.dec()
 
     def _send_fact(self, view: PrometheusView) -> None:
-        match view.attributes.get(FACT):
-            case str() as name:
-                labels = tuple(view.attributes[LABELS])
+        match (view.attributes.get(FACT), view.attributes.get(LABELS)):
+            case (str() as name, [*declared]):
+                labels = tuple(str(label) for label in declared)
                 counter = self._facts.get(name) or self._send_counter(name, labels)
                 values = [str(view.payload[label]) for label in labels]
                 _ = counter.labels(*values).inc() if labels else counter.inc()
@@ -107,7 +108,7 @@ class PrometheusAdapter:
     def _send_counter(self, name: str, labels: tuple[str, ...]) -> Counter:
         ### one counter per fact, made the first time it is seen: its labels are its class's, fixed for good.
         counter = Counter(
-            f"fact_{prometheus_snake(name)}",
+            f"fact_{lexical_snake(name)}",
             f"Facts {name}",
             labels,
             namespace=self._conf["namespace"],

@@ -1,6 +1,6 @@
 """tests/unit/etrack/providers/adapters/topology/langgraph: a compiled graph read as nodes and arcs, deep agents included."""
 
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import pytest
 from deepagents import create_deep_agent
@@ -15,6 +15,9 @@ from etrack.providers.adapters.topology.langgraph import LanggraphTopologyAdapte
 from support.graph import state_graph
 from support.model import script
 
+if TYPE_CHECKING:
+    from langgraph.graph.state import CompiledStateGraph
+
 
 async def test_langgraph_meets_port() -> None:
     async with LanggraphTopologyAdapter() as adapter:
@@ -22,7 +25,7 @@ async def test_langgraph_meets_port() -> None:
         assert await adapter.health()
 
 
-async def test_langgraph_reads_nodes_and_arcs(looped: Any) -> None:
+async def test_langgraph_reads_nodes_and_arcs(looped: CompiledStateGraph) -> None:
     topology = LanggraphTopologyAdapter().read(looped)
     assert {node.id for node in topology.nodes} == {"__start__", "agent", "gate", "__end__"}
     entries = [node.id for node in topology.nodes if node.entry]
@@ -43,7 +46,7 @@ async def test_langgraph_rejects_non_graph() -> None:
         LanggraphTopologyAdapter().read(object())
 
 
-async def test_langgraph_reads_the_json_export_like_the_graph(looped: Any) -> None:
+async def test_langgraph_reads_the_json_export_like_the_graph(looped: CompiledStateGraph) -> None:
     graph = looped
     exported = LanggraphTopologyAdapter().read(graph.get_graph(xray=True).to_json())
     assert exported == LanggraphTopologyAdapter().read(graph)
@@ -109,7 +112,7 @@ async def test_langgraph_rejects_unknown_kind() -> None:
         LanggraphTopologyAdapter().read(graph.compile())
 
 
-def _routed(*, declared: bool) -> Any:
+def _routed(*, declared: bool) -> CompiledStateGraph:
     def route(state: MessagesState) -> Command[Literal["a", "b"]]:
         return Command[Literal["a", "b"]](goto="b")
 

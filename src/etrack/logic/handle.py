@@ -10,7 +10,7 @@ import uuid
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Final
 
 import msgspec
 
@@ -22,7 +22,11 @@ from etrack.ports.source import Edge
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
 
+    from etrack.models.shared.payload import Payload
     from etrack.processors.fold import FoldProcessor
+
+### the field types a label may have: a closed set of values, so a metric never grows a series per value.
+CLOSED: Final[tuple[type, ...]] = (msgspec.inspect.EnumType, msgspec.inspect.BoolType, msgspec.inspect.LiteralType)
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,9 +37,7 @@ class Running:
     locate: Callable[[], str]
 
 
-RUNNING: ContextVar[Running | None] = ContextVar("etrack_running", default=None)
-### the field types a label may have: a closed set of values, so a metric never grows a series per value.
-CLOSED: Final[tuple[type, ...]] = (msgspec.inspect.EnumType, msgspec.inspect.BoolType, msgspec.inspect.LiteralType)
+RUNNING: Final[ContextVar[Running | None]] = ContextVar("etrack_running", default=None)
 
 
 class RunHandle:
@@ -59,7 +61,7 @@ class RunHandle:
                 raise FactError(msg)
 
     @staticmethod
-    def _fact_valid(value: Fact) -> dict[str, Any]:
+    def _fact_valid(value: Fact) -> Payload:
         kind = type(value)
         try:
             return msgspec.to_builtins(msgspec.convert(msgspec.to_builtins(value), kind))
@@ -78,7 +80,7 @@ class RunHandle:
 
     @contextmanager
     def span(
-        self, name: str, kind: EventKind = EventKind.CUSTOM, payload: dict[str, Any] | None = None, **attributes: Any
+        self, name: str, kind: EventKind = EventKind.CUSTOM, payload: Payload | None = None, **attributes: object
     ) -> Generator[str]:
         """A span around a block, under what is running where it opens; yields its id — empty outside a run."""
         match RUNNING.get():
@@ -117,7 +119,7 @@ class RunHandle:
             case _:
                 pass
 
-    def annotate(self, **attributes: Any) -> None:
+    def annotate(self, **attributes: object) -> None:
         """Attributes the run learnt on its way — a verdict, a cut, a consent —, carried by the run's END."""
         match RUNNING.get():
             case Running(fold=fold):

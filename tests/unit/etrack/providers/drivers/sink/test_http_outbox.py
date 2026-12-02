@@ -7,7 +7,7 @@ import subprocess
 import sys
 from datetime import timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Unpack
 
 from werkzeug.wrappers import Request, Response
 
@@ -26,17 +26,18 @@ if TYPE_CHECKING:
 
     from pytest_httpserver import HTTPServer
 
-    from etrack.ports.sink import Refusal
+    from etrack.infra.config.providers import HttpConfig
+    from etrack.ports.sink import Item, Refusal
 
 RELAY = Path(__file__).resolve().parents[5] / "support" / "relay.py"
 
 
 class Keeping(TurnDriver):
-    def __init__(self, **given: Any) -> None:
+    def __init__(self, **given: Unpack[HttpConfig]) -> None:
         super().__init__(**given)
         self.refusals: list[Refusal] = []
 
-    def refused(self, items: Sequence[Any], refusal: Refusal) -> None:
+    def refused(self, items: Sequence[Item], refusal: Refusal) -> None:
         self.refusals.append(refusal)
 
 

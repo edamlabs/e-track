@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, ClassVar, Final, Self, Unpack
 from granian.constants import Interfaces
 from granian.server.embed import Server
 
-from etrack.infra import defaults
+from etrack.infra.defaults import defaults
 from etrack.infra.errors import ServerError
 from etrack.infra.logger import logger
 from etrack.ports.provider import Isolation, Locality, ProviderSpec, Workload

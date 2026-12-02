@@ -2,7 +2,7 @@
 
 import threading
 import uuid
-from typing import Any
+from typing import TYPE_CHECKING
 
 import structlog
 from deepagents import create_deep_agent
@@ -16,8 +16,11 @@ from etrack.providers.adapters.source.langgraph import LanggraphSourceAdapter
 from support.model import call, script
 from unit.etrack.conftest import RUN, Collector, RecordingSink
 
+if TYPE_CHECKING:
+    from langgraph.graph.state import CompiledStateGraph
 
-async def test_tracker_run_frames(collector: Collector, graph: Any) -> None:
+
+async def test_tracker_run_frames(collector: Collector, graph: CompiledStateGraph) -> None:
     tracker = Tracker(EventChannel(collector), LanggraphSourceAdapter())
     with tracker.track("t1", {}) as tracked:
         await graph.ainvoke({"messages": [("user", "hi")]}, tracked.config)
@@ -39,14 +42,14 @@ async def test_tracker_binds_contextvars(collector: Collector) -> None:
     assert "run_id" not in structlog.contextvars.get_contextvars()
 
 
-async def test_tracker_redacts(collector: Collector, graph: Any) -> None:
+async def test_tracker_redacts(collector: Collector, graph: CompiledStateGraph) -> None:
     tracker = Tracker(EventChannel(collector), LanggraphSourceAdapter(), redact=lambda payload: {})
     with tracker.track("t1", {}) as tracked:
         await graph.ainvoke({"messages": [("user", "secret")]}, tracked.config)
     assert all(event.payload == {} for event in collector.events)
 
 
-async def test_tracker_mask_reaches_unmasked_sink(graph: Any) -> None:
+async def test_tracker_mask_reaches_unmasked_sink(graph: CompiledStateGraph) -> None:
     sink = RecordingSink()
     async with AnyioAdapter() as bus:
         bus.subscribe(sink)
@@ -54,10 +57,10 @@ async def test_tracker_mask_reaches_unmasked_sink(graph: Any) -> None:
         with tracker.track("t1", {}) as tracked:
             await graph.ainvoke({"messages": [("user", "secret")]}, tracked.config)
     assert sink.views
-    assert all(view.payload == {} for view in sink.views)  # ty: ignore[unresolved-attribute]
+    assert all(view.payload == {} for view in sink.events)
 
 
-async def test_tracker_own_span(collector: Collector, graph: Any) -> None:
+async def test_tracker_own_span(collector: Collector, graph: CompiledStateGraph) -> None:
     with Tracker(EventChannel(collector), LanggraphSourceAdapter()).track("t1", {}) as tracked:
         await graph.ainvoke({"messages": [("user", "hi")]}, tracked.config)
         with tracked.fold.span("gate", kind=EventKind.EVALUATION):

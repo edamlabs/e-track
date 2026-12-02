@@ -12,7 +12,7 @@ The driver owns a private `TracerProvider` and `LoggerProvider`, never the proce
 import asyncio
 from datetime import datetime
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, ClassVar, Final, Self, Unpack
+from typing import TYPE_CHECKING, ClassVar, Final, Self, Unpack, override
 
 import eserde
 import msgspec
@@ -26,21 +26,25 @@ from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SimpleSpanProcessor, SpanExporter
 from opentelemetry.sdk.trace.id_generator import IdGenerator, RandomIdGenerator
-from opentelemetry.trace import NonRecordingSpan, SpanContext, Status, StatusCode, TraceFlags
+from opentelemetry.trace import NonRecordingSpan, SpanContext, Status, StatusCode, TraceFlags, Tracer
 
-from etrack.infra import defaults
 from etrack.infra.auth import AuthSigner
+from etrack.infra.defaults import defaults
 from etrack.infra.errors import SinkError
 from etrack.infra.logger import logger
+from etrack.infra.opened import Opened
 from etrack.models.event import EventKind, EventPhase, EventView, Failure, ModelRef, Outcome, Part, Usage
 from etrack.models.fact import FACT
-from etrack.ops.w3c import w3c_span, w3c_trace
+from etrack.models.shared.payload import Payload
+from etrack.ops.hash import hash_span, hash_trace
 from etrack.ports.provider import Isolation, Locality, ProviderSpec, Workload
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from opentelemetry.trace import Span, Tracer
+    from opentelemetry.context import Context
+    from opentelemetry.trace import Span
+    from structlog.typing import EventDict, Processor
 
     from etrack.infra.config.providers import OtlpConfig
 
@@ -134,8 +138,8 @@ class OtlpView(EventView, frozen=True, kw_only=True):
     input: str | None = None
     output: str | None = None
     outcome: Outcome | None = None
-    payload: dict[str, Any] = msgspec.field(default_factory=dict)
-    attributes: dict[str, Any] = msgspec.field(default_factory=dict)
+    payload: Payload = msgspec.field(default_factory=dict)
+    attributes: Payload = msgspec.field(default_factory=dict)
 
 
 ##### IDS #####
@@ -149,9 +153,11 @@ class RunIds(IdGenerator):
         self.trace: int | None = None
         self.span: int | None = None
 
+    @override
     def generate_trace_id(self) -> int:
         return self.trace or self._fallback.generate_trace_id()
 
+    @override
     def generate_span_id(self) -> int:
         return self.span or self._fallback.generate_span_id()
 
@@ -163,6 +169,8 @@ class OtlpDriver:
     spec: ClassVar[ProviderSpec] = ProviderSpec("otlp", Locality.REMOTE, Workload.IO_BOUND, Isolation.LOOP)
     view: ClassVar[type[EventView]] = OtlpView
     phases: ClassVar[frozenset[EventPhase]] = PHASES
+
+    tracer = Opened[Tracer](SinkError)
 
     __slots__ = (
         "_conf",
@@ -193,7 +201,6 @@ class OtlpDriver:
         self._ids = RunIds()
         self._traces: TracerProvider | None = None
         self._logs: LoggerProvider | None = None
-        self._tracer: Tracer | None = None
         self._logger: Logger | None = None
         self._open: dict[str, Span] = {}
         ### closed spans' contexts, kept until their run's root closes: an instant may hang from a span already ended.
@@ -207,7 +214,7 @@ class OtlpDriver:
         return int(at.timestamp() * NS)
 
     @staticmethod
-    def _common_flat(value: Any) -> Primitive:
+    def _common_flat(value: object) -> Primitive:
         """A value as an attribute: primitives as they are, anything else as JSON — e-serde canonicalizes what a
         source carried (pydantic messages, dataclass commands, structs, dates), unknown objects as their text."""
         match value:
@@ -260,14 +267,6 @@ class OtlpDriver:
         local = [SimpleLogRecordProcessor(exporter) for exporter in self._log_exporters]
         _ = [provider.add_log_record_processor(processor) for processor in (*remote, *local)]
         return provider
-
-    def _common_tracer(self) -> Tracer:
-        match self._tracer:
-            case None:
-                msg = "OtlpDriver is not open: the lifespan opens it before the bus delivers"
-                raise SinkError(msg)
-            case tracer:
-                return tracer
 
     @classmethod
     def _send_usage(cls, usage: Usage | None) -> dict[str, Primitive]:
@@ -376,7 +375,7 @@ class OtlpDriver:
             case said:
                 return cls._common_flat([{"role": role, "parts": [{"type": "text", "content": said}]}])
 
-    def _send_parent(self, view: OtlpView) -> Any:
+    def _send_parent(self, view: OtlpView) -> Context | None:
         """The context a new span hangs from: its parent open, its parent closed in this run, or a fresh trace."""
         known = self._contexts.get(view.run_id, {})
         match (self._open.get(view.parent), known.get(view.parent)):
@@ -388,9 +387,9 @@ class OtlpDriver:
                 return trace.set_span_in_context(self._open[view.parent])
 
     def _send_start(self, view: OtlpView) -> Span:
-        self._ids.trace, self._ids.span = w3c_trace(view.run_id), w3c_span(view.id)
+        self._ids.trace, self._ids.span = hash_trace(view.run_id), hash_span(view.id)
         try:
-            span = self._common_tracer().start_span(
+            span = self.tracer.start_span(
                 view.name or str(view.kind),
                 context=self._send_parent(view),
                 attributes=self._send_attributes(view),
@@ -429,8 +428,8 @@ class OtlpDriver:
                         context=trace.set_span_in_context(
                             NonRecordingSpan(
                                 SpanContext(
-                                    w3c_trace(view.run_id),
-                                    w3c_span(view.id),
+                                    hash_trace(view.run_id),
+                                    hash_span(view.id),
                                     is_remote=False,
                                     trace_flags=TraceFlags(TraceFlags.SAMPLED),
                                 )
@@ -439,12 +438,12 @@ class OtlpDriver:
                         severity_number=SEVERITIES[view.phase],
                         severity_text=str(view.phase),
                         body=view.name or str(view.kind),
-                        event_name=view.attributes.get(FACT) or f"etrack.{view.kind}.{view.phase}",
+                        event_name=str(view.attributes.get(FACT) or f"etrack.{view.kind}.{view.phase}"),
                         attributes=self._send_attributes(view),
                     )
                 )
 
-    def _processor_emit(self, _logger: object, method: str, event_dict: dict[str, Any]) -> dict[str, Any]:
+    def _processor_emit(self, _logger: object, method: str, event_dict: EventDict) -> EventDict:
         match self._logger:
             case None:
                 pass
@@ -474,7 +473,7 @@ class OtlpDriver:
         self._signers = {name: await AuthSigner(target.auth).ready() for name, target in config["targets"].items()}
         resource = Resource.create({**config["attributes"], "service.name": config["service"]})
         self._traces = self._enter_traces(resource)
-        self._tracer = self._traces.get_tracer("etrack")
+        self.tracer = self._traces.get_tracer("etrack")
         self._logs = self._enter_logs(resource) if config["logs"] or self._log_exporters else None
         self._logger = self._logs.get_logger("etrack") if self._logs else None
         logger.info(
@@ -488,7 +487,8 @@ class OtlpDriver:
         self._open.clear()
         self._contexts.clear()
         traces, logs = self._traces, self._logs
-        self._traces, self._logs, self._tracer, self._logger = None, None, None, None
+        self._traces, self._logs, self._logger = None, None, None
+        del self.tracer
         ### shutdown flushes the batches over the network: blocking I/O, so it leaves the loop.
         _ = traces and await asyncio.to_thread(traces.shutdown)
         _ = logs and await asyncio.to_thread(logs.shutdown)
@@ -521,7 +521,7 @@ class OtlpDriver:
                 pass
         self._send_log(frame)
 
-    def processor(self) -> Any:
+    def processor(self) -> Processor:
         """A structlog processor for the host's own chain: every host log line also leaves as an OTel log record."""
         return self._processor_emit
 

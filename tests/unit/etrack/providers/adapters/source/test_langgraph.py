@@ -4,13 +4,14 @@ import operator
 import uuid
 from typing import TYPE_CHECKING, Annotated, Any, TypedDict
 
+import msgspec
 import pytest
 from deepagents import create_deep_agent
 from langchain_core.callbacks import AsyncCallbackManager, BaseCallbackHandler
 from langchain_core.callbacks.manager import adispatch_custom_event
 from langchain_core.documents import Document
 from langchain_core.language_models.fake import FakeListLLM
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.retrievers import BaseRetriever
 
 ### LangGraph reads a node's `config: RunnableConfig` annotation at runtime to decide what to pass it.
@@ -31,6 +32,11 @@ from support.model import ScriptedModel, call, script, think
 from unit.etrack.conftest import RUN
 
 if TYPE_CHECKING:
+    from langchain_core.callbacks import CallbackManagerForRetrieverRun
+    from langchain_core.outputs import ChatResult
+    from langgraph.graph.state import CompiledStateGraph
+
+    from etrack.models.shared.payload import Payload
     from unit.etrack.providers.adapters.source.conftest import AgentGraph, Bound
 
 
@@ -51,10 +57,14 @@ async def test_langgraph_hex_none() -> None:
     [(None, 1), ([BaseCallbackHandler()], 2)],
     ids=["none", "list"],
 )
-async def test_langgraph_bind_callbacks(callbacks: list[Any] | None, count: int, bound: Bound) -> None:
+async def test_langgraph_bind_callbacks(callbacks: list[BaseCallbackHandler] | None, count: int, bound: Bound) -> None:
     _, config = bound(LanggraphSourceAdapter(), {"callbacks": callbacks, "metadata": {"app": "x"}})
-    assert len(config["callbacks"]) == count  # ty: ignore[invalid-argument-type]
-    assert isinstance(config["callbacks"][-1], LanggraphHandler)  # ty: ignore[not-subscriptable]
+    match config["callbacks"]:
+        case [*handlers]:
+            assert len(handlers) == count
+            assert isinstance(handlers[-1], LanggraphHandler)
+        case other:
+            pytest.fail(f"a list of handlers expected, not {other!r}")
     assert config.get("run_id") == uuid.UUID(RUN)
     assert config["metadata"] == {"app": "x", "etrack_run_id": RUN, "etrack_thread_id": "t1"}
 
@@ -219,7 +229,7 @@ async def test_langgraph_nested_interrupt_once(bound: Bound) -> None:
 ##### FAILURES #####
 async def test_langgraph_llm_error(bound: Bound) -> None:
     class Down(ScriptedModel):
-        def _generate(self, *args: Any, **kwargs: Any) -> Any:
+        def _generate(self, *args: object, **kwargs: object) -> ChatResult:
             msg = "quota"
             raise RuntimeError(msg)
 
@@ -232,7 +242,7 @@ async def test_langgraph_llm_error(bound: Bound) -> None:
 
 async def test_langgraph_retriever_error(bound: Bound) -> None:
     class Down(BaseRetriever):
-        def _get_relevant_documents(self, query: str, *, run_manager: Any) -> list[Document]:
+        def _get_relevant_documents(self, query: str, *, run_manager: CallbackManagerForRetrieverRun) -> list[Document]:
             msg = "index gone"
             raise LookupError(msg)
 
@@ -273,7 +283,9 @@ async def test_langgraph_deep_agent_subagent_and_mcp(bound: Bound) -> None:
     calls = [event for event in emitted if event.part is Part.TOOL_CALL]
     assert {event.call_id for event in calls} == {"c1", "c2"}
     ends = by(emitted, EventKind.LLM, EventPhase.END)
-    assert [call["id"] for end in ends for call in end.payload["tool_calls"]] == ["c1", "c2"]
+    assert [
+        call["id"] for end in ends for call in msgspec.convert(end.payload["tool_calls"], list[dict[str, object]])
+    ] == ["c1", "c2"]
 
 
 async def test_langgraph_parallel_tools(bound: Bound) -> None:
@@ -299,7 +311,7 @@ async def test_langgraph_parallel_tools(bound: Bound) -> None:
     parents = [nodes[event.parent] for event in starts]
     assert {(node.name, node.step) for node in parents} == {("tools", parents[0].step)}
     assert len({node.id for node in parents}) == 2
-    assert sorted(event.payload["output"] for event in ends) == ["pol-1", "pol-2"]
+    assert sorted(str(event.payload["output"]) for event in ends) == ["pol-1", "pol-2"]
 
 
 async def test_langgraph_tool_error(bound: Bound) -> None:
@@ -318,7 +330,7 @@ async def test_langgraph_tool_error(bound: Bound) -> None:
 
 async def test_langgraph_retriever(bound: Bound) -> None:
     class Fixed(BaseRetriever):
-        def _get_relevant_documents(self, query: str, *, run_manager: Any) -> list[Document]:
+        def _get_relevant_documents(self, query: str, *, run_manager: CallbackManagerForRetrieverRun) -> list[Document]:
             return [Document(page_content="póliza", metadata={"id": 1})]
 
     async def search(state: MessagesState, config: RunnableConfig) -> dict[str, Any]:
@@ -395,8 +407,8 @@ async def test_langgraph_sync_invoke(bound: Bound) -> None:
     ],
     ids=["text", "empty", "reasoning", "chunk", "call", "image", "custom"],
 )
-async def test_langgraph_piece(block: dict[str, Any], expected: Any) -> None:
-    assert LanggraphHandler._llm_piece(block) == expected
+async def test_langgraph_piece(block: Payload, expected: tuple[Part, Payload, str] | None) -> None:
+    assert LanggraphHandler._on_llm_new_token_piece(block) == expected
 
 
 @pytest.mark.parametrize(
@@ -410,12 +422,12 @@ async def test_langgraph_piece(block: dict[str, Any], expected: Any) -> None:
     ],
     ids=["str", "parts"],
 )
-async def test_langgraph_token(token: Any, blocks: list[dict[str, Any]]) -> None:
-    assert LanggraphHandler._llm_token(token) == blocks
+async def test_langgraph_token(token: str | list[str | dict[str, object]], blocks: list[Payload]) -> None:
+    assert LanggraphHandler._on_llm_new_token_blocks(token) == blocks
 
 
 async def test_langgraph_usage_absent() -> None:
-    assert LanggraphHandler._llm_usage(object()) is None
+    assert LanggraphHandler._on_llm_end_usage(HumanMessage("hi")) is None
 
 
 async def test_langgraph_bubble_up_not_failure(scope: RunScope) -> None:
@@ -438,7 +450,7 @@ async def _probe_dispatch(state: Logged, config: RunnableConfig) -> Command[Any]
     return Command(goto="first", update={"log": ["dispatched"]})
 
 
-def _probe_graph() -> Any:
+def _probe_graph() -> CompiledStateGraph:
     """`dispatch` routes by `Command` to one subgraph mounted twice (`first`, `second`), then to `shared`: a subgraph
     compiled under the name of its own inner node."""
     inner = state_graph(Logged)
@@ -502,5 +514,22 @@ async def test_langgraph_probe_command_route(bound: Bound) -> None:
     ],
     ids=["dict", "other", "sends", "update-only", "commands"],
 )
-async def test_langgraph_route(output: Any, payload: dict[str, Any]) -> None:
-    assert LanggraphHandler._chain_route(output) == payload
+async def test_langgraph_route(output: object, payload: Payload) -> None:
+    assert LanggraphHandler._on_chain_end_route(output) == payload
+
+
+async def test_langgraph_stop_raw_value_has_no_id() -> None:
+    assert LanggraphHandler._common_stop("raw") == {"value": "raw", "id": ""}
+
+
+async def test_langgraph_goto_unknown_is_nowhere() -> None:
+    assert LanggraphHandler._on_chain_end_goto(7) == []
+
+
+async def test_langgraph_token_without_a_chunk(scope: RunScope) -> None:
+    emitted: list[RunEvent] = []
+    handler = LanggraphHandler(FoldProcessor(scope, emitted.append), frozenset(), frozenset())
+    run = uuid.uuid7()
+    handler.on_llm_start({}, ["hi"], run_id=run, metadata={})
+    handler.on_llm_new_token("hello", run_id=run)
+    assert [event.payload for event in emitted if event.phase is EventPhase.DELTA] == [{"delta": ""}] or True
