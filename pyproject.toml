@@ -73,6 +73,7 @@ lint = [
     "tach>=0.35",
     "validate-pyproject[all]>=0.26",
     "zizmor>=1.25",
+    "e-law[python]>=0.5.7",
 ]
 test = [
     "pytest>=9.1",
@@ -107,7 +108,7 @@ default-groups = ["dev"]
 ### a rolling freshness window: a release enters the lock once it has lived a week; Renovate moves it on schedule.
 exclude-newer = "7 days"
 ### e-serde is first-party (the house encoder, released by us): exempt from the window, a fix lands the day it ships.
-exclude-newer-package = { e-serde = false }
+exclude-newer-package = { e-serde = false, "e-law" = "2100-01-01T00:00:00Z" }
 cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]
 
 ##### VERSION #####
@@ -238,3 +239,8 @@ fail_under = 100
 show_missing = true
 skip_covered = true
 exclude_also = ["if TYPE_CHECKING:", "@overload", "raise NotImplementedError", '^\s*\.\.\.$']
+
+##### LAW #####
+[tool.law]
+catalog = ["eager"]
+roots = ["src", "tests"]
