@@ -7,6 +7,7 @@
   "automerge": true,
   "automergeType": "pr",
   "platformAutomerge": false,
+  "minimumReleaseAge": "7 days",
   "enabledManagers": [
     "github-actions",
     "pep621",
