@@ -51,6 +51,14 @@ async def test_otlp_dataclass_payload_encoded() -> None:
     assert '"goto":"gate"' in str(OtlpDriver._common_flat(Command(goto="gate")))
 
 
+async def test_otlp_unknown_parent_starts_a_fresh_trace(spans: InMemorySpanExporter, child: str) -> None:
+    async with OtlpDriver(span_exporters=[spans]) as driver:
+        await driver.send(frame(0, EventPhase.START, id=child, parent="f" * 32, kind=EventKind.TOOL, name="orphan"))
+        await driver.send(frame(1, EventPhase.END, id=child, parent="f" * 32, kind=EventKind.TOOL, name="orphan"))
+    (span,) = spans.get_finished_spans()
+    assert span.parent is None
+
+
 async def test_otlp_ids_derived(spans: InMemorySpanExporter, run_tree: Callable[[OtlpDriver], Awaitable[None]]) -> None:
     async with OtlpDriver(span_exporters=[spans]) as driver:
         await run_tree(driver)
