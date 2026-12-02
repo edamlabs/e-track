@@ -7,8 +7,8 @@ evaluation score, a fact about the run — and every payload passes through your
 ```python
 import uuid
 
-from etrack.models.event import EventKind
-from etrack.ports.source import Edge
+from etrack.models.shared.event import EventKind
+from etrack.models.providers.source import Edge
 
 
 def mask(payload: dict) -> dict:
@@ -111,10 +111,10 @@ A frame missing a required field raises `ChannelError` naming it.
 
 | | |
 |---|---|
-| `span(name, kind=EventKind.CUSTOM, parent="", payload=None)` | context manager: `start` on entry, `end` on exit, `error` if the block raises (re-raised); yields the span id |
+| `span(name, kind=EventKind.CUSTOM, parent=None, payload=None)` | context manager: `start` on entry, `end` on exit, `error` if the block raises (re-raised); yields the span id |
 | `instant(Edge(...))` | one frame born closed, under `edge.parent` or the run's root |
 | `root` | the run's root span id |
 | `scope` | the run's ids |
 
-`Edge` (from `etrack.ports.source`): `id`, `parent`, `kind`, `name`, `payload`, `attributes` — and the graph
+`Edge` (from `etrack.models.providers.source`): `id`, `parent`, `kind`, `name`, `payload`, `attributes` — and the graph
 coordinates when you have them (`node`, `ns`, `step`).

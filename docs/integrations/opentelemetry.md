@@ -5,7 +5,7 @@ OTLP/HTTP to every target at once: any collector, Grafana Tempo, Jaeger, and the
 ([Langfuse](langfuse.md), [Phoenix](phoenix.md), [LangSmith](langsmith.md)). Install `e-track[otel]`.
 
 ```python
-from etrack.providers.drivers.sink.otlp import OtlpDriver
+from etrack.providers.drivers.sink.otlp.driver import OtlpDriver
 
 # targets from ETRACK_OTLP_TARGETS; closing flushes the last batch
 async with OtlpDriver() as otlp:

@@ -4,9 +4,9 @@ Events go where sinks take them. Subscribe each sink to the bus once; every sink
 — a slow or failing one never holds up the run or the others.
 
 ```python
-from etrack.providers.adapters.bus.anyio import AnyioAdapter
-from etrack.providers.adapters.sink.live import LiveAdapter
-from etrack.providers.drivers.sink.otlp import OtlpDriver
+from etrack.providers.adapters.bus.anyio.adapter import AnyioAdapter
+from etrack.providers.adapters.sink.live.adapter import LiveAdapter
+from etrack.providers.drivers.sink.otlp.driver import OtlpDriver
 
 # open the sinks first
 async with LiveAdapter() as live, OtlpDriver() as otlp:

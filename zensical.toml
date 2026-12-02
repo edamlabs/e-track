@@ -30,7 +30,7 @@ nav = [
     { "Graphs and labels" = "advanced/graphs.md" },
     { "Logging" = "advanced/logging.md" },
     { "Settings and errors" = "advanced/settings.md" },
-    { "Upgrading to 0.6" = "advanced/migration.md" },
+    { "Upgrading" = "advanced/migration.md" },
   ] },
   { "Integrations" = [
     { "LangGraph and deepagents" = "integrations/langgraph.md" },

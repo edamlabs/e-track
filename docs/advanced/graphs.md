@@ -10,7 +10,7 @@ Everything becomes a `Topology` — nodes and arcs — which the viewer lays out
 lane by neighbours, loops marked):
 
 ```python
-from etrack.providers.adapters.topology.langgraph import LanggraphTopologyAdapter
+from etrack.providers.adapters.topology.langgraph.adapter import LanggraphTopologyAdapter
 
 # a) a compiled LangGraph graph — deep agents and compiled subgraphs opened into nodes
 topology = LanggraphTopologyAdapter().read(compiled_graph)
@@ -20,7 +20,7 @@ exported = compiled_graph.get_graph(xray=True).to_json()
 topology = LanggraphTopologyAdapter().read(exported)
 
 # c) by hand — any system, any framework
-from etrack.ports.topology import Topology, TopologyEdge, TopologyNode
+from etrack.models.providers.topology import Topology, TopologyEdge, TopologyNode
 
 topology = Topology(
     nodes=(
@@ -35,7 +35,7 @@ topology = Topology(
 |---|---|
 | `id` | the node's id in the graph |
 | `name` | what its spans carry: a `node` span named `plan` lights the node named `plan` |
-| `label` | what people read; empty → the name |
+| `label` | what people read; none → the name |
 | `kind` | what the node is — an `EventKind` (`agent`, `tool`, `llm`, `evaluation`, `interrupt`…); `node`, a plain step, by default |
 | `entry`, `exit` | where a run enters and leaves |
 
@@ -137,7 +137,7 @@ the JSON of LangChain's `graph.get_graph().to_json()`, for a graph you only have
 ## Lay out without the viewer
 
 ```python
-from etrack.processors.layout import LayoutProcessor
+from etrack.processors.layout.processor import LayoutProcessor
 
 # every node's rank and lane, loops marked; needs e-track[topology]
 placed = LayoutProcessor().place(topology)

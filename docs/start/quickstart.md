@@ -17,12 +17,12 @@ from typing import ClassVar, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from etrack.logic.api import Tracker
-from etrack.logic.channel import EventChannel
-from etrack.models.event import EventPhase, EventView, RunEvent
-from etrack.ports.provider import Isolation, Locality, ProviderSpec, Workload
-from etrack.providers.adapters.bus.anyio import AnyioAdapter
-from etrack.providers.adapters.source.langgraph import LanggraphSourceAdapter
+from etrack.logic.tracker.tracker import Tracker
+from etrack.logic.channel.channel import EventChannel
+from etrack.models.shared.event import EventPhase, EventView, RunEvent
+from etrack.models.providers.base import Isolation, Locality, ProviderSpec, Workload
+from etrack.providers.adapters.bus.anyio.adapter import AnyioAdapter
+from etrack.providers.adapters.source.langgraph.adapter import LanggraphSourceAdapter
 
 
 class State(TypedDict):
@@ -120,7 +120,7 @@ docker run -d --rm -p 127.0.0.1:6006:6006 -e PHOENIX_ENABLE_AUTH=false \
 
 ```python
 from etrack.infra.config.providers import OtlpTarget
-from etrack.providers.drivers.sink.otlp import OtlpDriver
+from etrack.providers.drivers.sink.otlp.driver import OtlpDriver
 
 phoenix = OtlpTarget(endpoint="http://localhost:6006")
 
@@ -162,10 +162,10 @@ Several targets receive everything at once. → [Send events](../basics/events.m
 Subscribe the live buffer, read the graph once, serve the viewer:
 
 ```python
-from etrack.logic.viewer import Viewer
+from etrack.logic.viewer.viewer import Viewer
 from etrack.providers.adapters.server.granian import GranianAdapter
-from etrack.providers.adapters.sink.live import LiveAdapter
-from etrack.providers.adapters.topology.langgraph import LanggraphTopologyAdapter
+from etrack.providers.adapters.sink.live.adapter import LiveAdapter
+from etrack.providers.adapters.topology.langgraph.adapter import LanggraphTopologyAdapter
 
 
 async def main() -> None:

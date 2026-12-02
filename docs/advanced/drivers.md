@@ -10,7 +10,7 @@ differs. Install `e-track[http]`.
 from pydantic import SecretStr
 
 from etrack.infra.config.auth import BearerAuth
-from etrack.providers.drivers.sink.http import HttpDriver
+from etrack.providers.drivers.sink.http.driver import HttpDriver
 
 async with HttpDriver(endpoint="https://events.internal/v1/ingest", auth=BearerAuth(token=SecretStr("…"))) as http:
     bus.subscribe(http)
@@ -21,7 +21,7 @@ Or from the environment, with `HttpDriver()`:
 
 | Setting | default | |
 |---|---|---|
-| `ETRACK_HTTP_ENDPOINT` | `""` | the URL every batch is sent to |
+| `ETRACK_HTTP_ENDPOINT` | none | the URL every batch is sent to |
 | `ETRACK_HTTP_METHOD` | `POST` | `POST` or `PUT` |
 | `ETRACK_HTTP_AUTH` | none | how it signs → [Authentication](auth.md) |
 | `ETRACK_HTTP_HEADERS` | `{}` | fixed headers, as JSON |
@@ -69,7 +69,7 @@ ended, the host's `app.*` attributes and the ones annotated on the way (→ [The
 with `RunView`, and write the rule in `accept`:
 
 ```python
-from etrack.models.event import EventPhase, EventView, Outcome, RunView
+from etrack.models.shared.event import EventPhase, EventView, Outcome, RunView
 
 
 class TurnDriver(HttpDriver):
@@ -101,8 +101,8 @@ Hand the driver an outbox and nothing it accepted is lost to an outage, a refusa
 ```python
 from pathlib import Path
 
-from etrack.ports.bus import Delivery
-from etrack.providers.adapters.outbox.sqlite import SqliteAdapter
+from etrack.models.providers.bus import Delivery
+from etrack.providers.adapters.outbox.sqlite.adapter import SqliteAdapter
 
 async with SqliteAdapter(Path("/var/lib/app/outbox.db")) as outbox, TurnDriver(outbox=outbox, endpoint=…) as turns:
     bus.subscribe(turns, delivery=Delivery.GUARANTEED)
@@ -133,9 +133,9 @@ from typing import Any, ClassVar
 
 import msgspec
 
-from etrack.models.event import EventKind, EventPhase, EventView
-from etrack.ports.provider import Isolation, Locality, ProviderSpec, Workload
-from etrack.providers.drivers.sink.http import HttpDriver
+from etrack.models.shared.event import EventKind, EventPhase, EventView
+from etrack.models.providers.base import Isolation, Locality, ProviderSpec, Workload
+from etrack.providers.drivers.sink.http.driver import HttpDriver
 
 RECALLS = frozenset({"kb_find", "kb_chunk", "kb_section"})
 
@@ -144,11 +144,11 @@ class RecallView(EventView, frozen=True, kw_only=True):
     """What a recall record needs of a frame."""
 
     run_id: str
-    thread_id: str = ""
+    thread_id: str | None = None
     id: str
     kind: EventKind
     phase: EventPhase
-    name: str = ""
+    name: str | None = None
     latency_ms: float | None = None
     payload: dict[str, Any] = msgspec.field(default_factory=dict)
 

@@ -34,7 +34,7 @@ The core depends on `msgspec`, `structlog`, `anyio` and `pydantic-settings` only
 ```python
 import importlib.metadata
 
-from etrack.logic.api import Tracker
+from etrack.logic.tracker.tracker import Tracker
 
 # e.g. 0.1.3
 print(importlib.metadata.version("e-track"))
