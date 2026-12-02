@@ -244,3 +244,67 @@ exclude_also = ["if TYPE_CHECKING:", "@overload", "raise NotImplementedError", '
 [tool.law]
 catalog = ["eager"]
 roots = ["src", "tests"]
+
+### e-track's own provider categories: the product is a bus with sources and sinks.
+[tool.law.profiles.adapter]
+categories = ["bus", "outbox", "server", "sink", "source", "topology"]
+
+[tool.law.profiles.driver]
+categories = ["sink"]
+
+### A library has no lifespan: infra/defaults is its composition root.
+[tool.law.profiles.infra]
+categories = ["defaults"]
+
+[tool.law.profiles.config]
+categories = ["auth"]
+
+### The viewer is a mountable ASGI door the host serves; there is no app of its own.
+[tool.law.profiles.api]
+categories = ["viewer"]
+
+[[tool.law.exception]]
+rule = "banks.settings-root-only"
+path = "src/etrack/infra/defaults.py"
+reason = "a library has no lifespan: infra/defaults is its composition root, called by each provider at construction"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "banks.logger-singleton"
+path = "src/etrack/logic/channel.py"
+reason = "the structlog logger is the product's event channel, wrapped over the host's, not diagnostic logging"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "symbolon.no-bare-except-blind"
+path = "src/etrack/providers/adapters/bus/anyio.py"
+reach = "pragma"
+reason = "a sink's failure is its own: the bus isolates every subscriber from its siblings and the producer"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "banks.no-print"
+path = "tests/benchmark/**"
+reach = "pragma"
+reason = "a benchmark reports its numbers on stdout"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "banks.no-print"
+path = "tests/support/relay.py"
+reach = "pragma"
+reason = "a child process signals its parent on stdout"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "symbolon.typed"
+path = "tests/benchmark/etrack/providers/adapters/outbox/arms.py"
+reach = "pragma"
+reason = "a benchmark arm imports a rival not installed in the project"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "symbolon.typed"
+path = "tests/unit/etrack/infra/test_settings.py"
+reason = "negative test: frozen settings refuse assignment"
+approved = "damien (02/12, edamlabs audit)"
