@@ -4,16 +4,16 @@ from typing import TYPE_CHECKING, Unpack
 
 import pytest
 
-from etrack.models.event import EventKind, RunEvent, RunScope
-from etrack.ports.source import Edge
-from etrack.ports.topology import Topology, TopologyEdge, TopologyNode
-from etrack.processors.fold import FoldProcessor
+from etrack.models.providers.source import Edge
+from etrack.models.providers.topology import Topology, TopologyEdge, TopologyNode
+from etrack.models.shared.event import EventKind, RunEvent, RunScope
+from etrack.processors.fold.processor import FoldProcessor
 from unit.etrack.conftest import RUN
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from etrack.models.providers import EdgeFields
+    from etrack.providers.adapters.source.langgraph.models import EdgeFields
 
 
 @pytest.fixture

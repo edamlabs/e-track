@@ -9,7 +9,7 @@ import pytest
 
 from etrack.infra.config.providers import GranianConfig
 from etrack.infra.errors import ServerError
-from etrack.ports.server import ServerPort
+from etrack.ports.providers.server import ServerPort
 from etrack.providers.adapters.server import granian as module
 from etrack.providers.adapters.server.granian import GranianAdapter
 from support.port import free_port

@@ -11,16 +11,16 @@ import anyio
 import msgspec
 import pytest
 
-from etrack.models.event import EventKind, EventPhase, EventView, RunEvent
-from etrack.ports.bus import Delivery
-from etrack.ports.provider import Isolation, Locality, ProviderSpec, Workload
+from etrack.models.providers.base import Isolation, Locality, ProviderSpec, Workload
+from etrack.models.providers.bus import Delivery
+from etrack.models.shared.event import EventKind, EventPhase, EventView, RunEvent
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from etrack.models.event import Redact
-    from etrack.ports.bus import Select
-    from etrack.ports.sink import SinkPort
+    from etrack.models.providers.bus import Select
+    from etrack.models.shared.event import Redact
+    from etrack.ports.providers.sink import SinkPort
     from support.events import FrameFields
 
 RUN = "0" * 31 + "1"

@@ -4,8 +4,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from etrack.ports.topology import Topology, TopologyEdge, TopologyNode
-from etrack.providers.adapters.sink.live import LiveAdapter
+from etrack.models.providers.topology import Topology, TopologyEdge, TopologyNode
+from etrack.providers.adapters.sink.live.adapter import LiveAdapter
 from unit.etrack.conftest import frame
 
 if TYPE_CHECKING:

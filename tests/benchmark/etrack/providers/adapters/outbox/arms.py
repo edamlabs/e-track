@@ -16,7 +16,8 @@ from pathlib import Path
 
 import aiosqlite  # ty: ignore[import-not-found]
 
-from etrack.providers.adapters.outbox.sqlite import SqliteAdapter, Statement
+from etrack.providers.adapters.outbox.sqlite.adapter import SqliteAdapter
+from etrack.providers.adapters.outbox.sqlite.bank import Statement
 
 ROOT = Path.home() / ".cache" / "etrack-bench"
 ITEM = b'{"turn":"x"}'

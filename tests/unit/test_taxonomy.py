@@ -3,7 +3,7 @@
 Imports are read with `ast` (tach holds the layers too; this is the second, readable gate). The core — models, ports,
 processors (layout aside), logic — never names a framework: each foreign library enters through the one module that
 owns it. Every class that names itself a driver or an adapter declares its spec and lifecycle, lives at
-`providers/<nature>/<capability>/<name>.py` where `<capability>` is a module of `ports/`, meets that port, agrees
+`providers/<nature>/<capability>/<brand>/<nature>.py` where `<capability>` is a module of `ports/providers/`, meets that port, agrees
 with its locality (`EMBEDDED` is an adapter) and carries a unique `<Name><Nature>` name."""
 
 import importlib
@@ -12,20 +12,22 @@ from typing import TYPE_CHECKING, get_protocol_members
 
 import pytest
 
-from etrack.ports.provider import Locality, ProviderPort, ProviderSpec
+from etrack.models.providers.base import Locality, ProviderSpec
+from etrack.ports.providers.base import ProviderPort
 from support.tree import (
     BRANDS,
     CASES,
     EVERY,
     FORBIDDEN,
     FRAMEWORKS,
+    HOLDERS,
     LIFECYCLE,
     PACKAGE,
     PORTS,
     PROVIDERS,
     dotted,
     layers,
-    modules,
+    lineage,
     names,
 )
 
@@ -54,7 +56,7 @@ async def test_taxonomy_frameworks_enter_through_their_module(path: Path) -> Non
 ##### PROVIDERS #####
 async def test_taxonomy_every_provider_module_holds_one() -> None:
     held = {cls.__module__ for _, cls in PROVIDERS}
-    assert held == {dotted(path) for folder in ("providers/drivers", "providers/adapters") for path in modules(folder)}
+    assert held == {dotted(path) for path in HOLDERS}
 
 
 @pytest.mark.parametrize(("folder", "cls"), PROVIDERS, ids=[cls.__name__ for _, cls in PROVIDERS])
@@ -67,9 +69,9 @@ async def test_taxonomy_provider_spec_lifecycle_locality(folder: str, cls: type)
 
 @pytest.mark.parametrize(("folder", "cls"), PROVIDERS, ids=[cls.__name__ for _, cls in PROVIDERS])
 async def test_taxonomy_provider_meets_its_folder_port(folder: str, cls: type) -> None:
-    capability = cls.__module__.split(".")[-2]
-    assert capability in PORTS, f"{cls.__name__}: {capability!r} is no module of ports/"
-    module = importlib.import_module(f"etrack.ports.{capability}")
+    capability, _ = lineage(cls)
+    assert capability in PORTS, f"{cls.__name__}: {capability!r} is no module of ports/providers/"
+    module = importlib.import_module(f"etrack.ports.providers.{capability}")
     (port,) = (
         member
         for member in vars(module).values()
@@ -90,7 +92,7 @@ async def test_taxonomy_provider_carries_its_nature(folder: str, cls: type) -> N
 
 @pytest.mark.parametrize(("folder", "cls"), PROVIDERS, ids=[cls.__name__ for _, cls in PROVIDERS])
 async def test_taxonomy_provider_name_is_brand_then_nature(folder: str, cls: type) -> None:
-    *_, capability, brand = cls.__module__.split(".")
+    capability, brand = lineage(cls)
     nature = folder.removeprefix("providers/").title().removesuffix("s")
     ### the capability enters the name only when the brand repeats across capabilities: TeiEmbedDriver, TeiRerankDriver.
     qualifier = capability.title() if BRANDS[brand] > 1 else ""

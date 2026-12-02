@@ -6,7 +6,7 @@ import pytest
 
 from etrack.infra.errors import SinkError
 from etrack.infra.opened import Opened
-from etrack.ports.provider import Isolation, Locality, ProviderSpec, Workload
+from etrack.models.providers.base import Isolation, Locality, ProviderSpec, Workload
 
 
 class Holding:

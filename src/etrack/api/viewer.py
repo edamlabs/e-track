@@ -23,10 +23,11 @@ from litestar.response import ServerSentEvent
 from litestar.response.sse import ServerSentEventMessage
 from litestar.static_files import create_static_files_router
 
-from etrack.models.event import RunEvent
+from etrack.models.providers.sink import LiveFrame, LiveSummary
+from etrack.models.providers.topology import Topology
+from etrack.models.shared.event import RunEvent
 from etrack.models.shared.payload import Payload
-from etrack.ports.sink import LiveFrame, LiveSummary, WatchPort
-from etrack.ports.topology import Topology
+from etrack.ports.providers.sink import WatchPort
 
 DIST: Final[Path] = Path(str(files("etrack") / "ui" / "dist"))
 FRAME: Final[str] = "frame"

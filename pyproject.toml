@@ -158,16 +158,16 @@ ignore = ["E501", "ISC001", "PLR0913"]
 "tests/**" = ["S101", "S106", "PLR2004", "ARG", "FBT", "TID251"]
 ### the one module per foreign framework: an upgrade of that framework touches it alone.
 ### LangChain's callback signatures are the interface: their unused arguments are part of it.
-"src/etrack/providers/adapters/source/langgraph.py" = ["TID251", "ARG002"]
-"src/etrack/providers/adapters/topology/langgraph.py" = ["TID251"]
-"src/etrack/providers/drivers/sink/otlp.py" = ["TID251"]
-"src/etrack/processors/layout.py" = ["TID251"]
+"src/etrack/providers/adapters/source/langgraph/*.py" = ["TID251", "ARG002"]
+"src/etrack/providers/adapters/topology/langgraph/*.py" = ["TID251"]
+"src/etrack/providers/drivers/sink/otlp/*.py" = ["TID251"]
+"src/etrack/processors/layout/*.py" = ["TID251"]
 ### Litestar resolves its handlers' signatures at runtime (parameters, OpenAPI): their annotation imports stay real.
 "src/etrack/api/**" = ["TID251", "TC001", "TC003"]
 "src/etrack/providers/adapters/server/granian.py" = ["TID251"]
-"src/etrack/infra/auth.py" = ["TID251"]
-"src/etrack/providers/drivers/sink/http.py" = ["TID251"]
-"src/etrack/providers/adapters/sink/prometheus.py" = ["TID251"]
+"src/etrack/providers/drivers/sink/auth.py" = ["TID251"]
+"src/etrack/providers/drivers/sink/http/*.py" = ["TID251"]
+"src/etrack/providers/adapters/sink/prometheus/*.py" = ["TID251"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["etrack"]
@@ -178,7 +178,7 @@ runtime-evaluated-base-classes = [
     "pydantic.BaseModel",
     "etrack.infra.config.base.BaseSettings",
     "msgspec.Struct",
-    "etrack.models.event.EventView",
+    "etrack.models.shared.event.EventView",
 ]
 
 [tool.ruff.lint.flake8-tidy-imports]
@@ -193,8 +193,8 @@ ban-relative-imports = "all"
 "rustworkx".msg = "only processors/layout speaks rustworkx"
 "litestar".msg = "only etrack/api speaks Litestar"
 "granian".msg = "only providers/adapters/server/granian speaks granian"
-"google".msg = "only infra/auth speaks google-auth"
-"requests".msg = "only infra/auth speaks requests"
+"google".msg = "only providers/drivers/sink/auth speaks google-auth"
+"requests".msg = "only providers/drivers/sink/auth speaks requests"
 "httpx".msg = "only providers/drivers/sink/http speaks httpx"
 "prometheus_client".msg = "only providers/adapters/sink/prometheus speaks prometheus-client"
 
@@ -243,6 +243,7 @@ exclude_also = ["if TYPE_CHECKING:", "@overload", "raise NotImplementedError", '
 ##### LAW #####
 [tool.law]
 catalog = ["eager"]
+category = "library"
 roots = ["src", "tests"]
 
 ### e-track's own provider categories: the product is a bus with sources and sinks.
@@ -271,13 +272,13 @@ approved = "damien (02/12, edamlabs audit)"
 
 [[tool.law.exception]]
 rule = "banks.logger-singleton"
-path = "src/etrack/logic/channel.py"
+path = "src/etrack/logic/channel/channel.py"
 reason = "the structlog logger is the product's event channel, wrapped over the host's, not diagnostic logging"
 approved = "damien (02/12, edamlabs audit)"
 
 [[tool.law.exception]]
 rule = "symbolon.no-bare-except-blind"
-path = "src/etrack/providers/adapters/bus/anyio.py"
+path = "src/etrack/providers/adapters/bus/anyio/adapter.py"
 reach = "pragma"
 reason = "a sink's failure is its own: the bus isolates every subscriber from its siblings and the producer"
 approved = "damien (02/12, edamlabs audit)"
@@ -319,373 +320,15 @@ approved = "damien (02/12, edamlabs audit)"
 
 [[tool.law.exception]]
 rule = "symbolon.typed"
-path = "tests/unit/etrack/logic/test_handle.py"
+path = "tests/unit/etrack/logic/run/test_handle.py"
 reach = "pragma"
 reason = "negative tests: a source that is no SourcePort, a fact whose field types are wrong, on purpose"
 approved = "damien (02/12, edamlabs audit)"
 
 [[tool.law.exception]]
 rule = "symbolon.typed"
-path = "tests/unit/etrack/models/test_event.py"
+path = "tests/unit/etrack/models/shared/test_event.py"
 reach = "pragma"
 reason = "negative test: a frozen frame refuses assignment"
 approved = "damien (02/12, edamlabs audit)"
 
-[[tool.law.exception]]
-rule = "symbolon.typed"
-path = "tests/unit/etrack/providers/adapters/source/test_langgraph.py"
-reach = "pragma"
-reason = "negative test: callbacks that are neither a list nor a manager are refused"
-approved = "damien (02/12, edamlabs audit)"
-
-##### PENDING #####
-### What the builder did not fix: each needs a decision that is not the builder's (a public import path, a wire schema).
-### Registered so the gates pass; every entry is a proposal awaiting Damien, none is approved. Delete an entry when its work lands.
-
-[[tool.law.exception]]
-rule = "banks.no-inline-sql"
-path = "src/etrack/providers/adapters/outbox/sqlite.py"
-reason = "the outbox's SQL stays in its adapter: a bank beside the brand file is the law's adapter-sibling, which needs the brand to become a package (<brand>/adapter.py + bank.py) and moves a public import path (etrack.providers.adapters.outbox.sqlite (also read by the repo's own taxonomy tests)): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.adapter-single"
-path = "src/etrack/providers/adapters/bus/anyio.py"
-reason = "companion types share the brand's file: the law wants them in the brand's package (models.py, handle.py, vendor.py), which moves a public import path (etrack.providers.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.adapter-single"
-path = "src/etrack/providers/adapters/outbox/sqlite.py"
-reason = "companion types share the brand's file: the law wants them in the brand's package (models.py, handle.py, vendor.py), which moves a public import path (etrack.providers.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.adapter-single"
-path = "src/etrack/providers/adapters/sink/live.py"
-reason = "companion types share the brand's file: the law wants them in the brand's package (models.py, handle.py, vendor.py), which moves a public import path (etrack.providers.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.adapter-single"
-path = "src/etrack/providers/adapters/sink/prometheus.py"
-reason = "companion types share the brand's file: the law wants them in the brand's package (models.py, handle.py, vendor.py), which moves a public import path (etrack.providers.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.adapter-single"
-path = "src/etrack/providers/adapters/source/langgraph.py"
-reason = "companion types share the brand's file: the law wants them in the brand's package (models.py, handle.py, vendor.py), which moves a public import path (etrack.providers.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.adapter-single"
-path = "src/etrack/providers/adapters/topology/langgraph.py"
-reason = "companion types share the brand's file: the law wants them in the brand's package (models.py, handle.py, vendor.py), which moves a public import path (etrack.providers.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.adapter-vendor"
-path = "src/etrack/providers/adapters/source/langgraph.py"
-reason = "LanggraphHandler is the LangChain callback handler itself, an implementation and no correction of a vendor class: the ruled gate is inheritance, the file split moves a public import path (etrack.providers.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.door-tree"
-path = "src/etrack/api/viewer.py"
-reason = "the Litestar tree is built in ViewerApi.__init__: the viewer is a mountable door a host serves, `<door>/app.py` is a host's shape, a library keeps it in its door class"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.driver-single"
-path = "src/etrack/providers/drivers/sink/http.py"
-reason = "companion types share the brand's file: the law wants them in the brand's package (models.py, handle.py, vendor.py), which moves a public import path (etrack.providers.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.driver-single"
-path = "src/etrack/providers/drivers/sink/otlp.py"
-reason = "companion types share the brand's file: the law wants them in the brand's package (models.py, handle.py, vendor.py), which moves a public import path (etrack.providers.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.driver-vendor"
-path = "src/etrack/providers/drivers/sink/otlp.py"
-reason = "RunIds is the OpenTelemetry IdGenerator implementation, no correction of a vendor class: the ruled gate is inheritance, the file split moves a public import path (etrack.providers.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.engine-surname"
-path = "src/etrack/processors/fold.py"
-reason = "OpenSpan and BackEdges are companions beside the processor: the law wants them in the entity's package, which moves a public import path (etrack.processors.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.engine-surname"
-path = "src/etrack/processors/layout.py"
-reason = "OpenSpan and BackEdges are companions beside the processor: the law wants them in the entity's package, which moves a public import path (etrack.processors.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.infra-root"
-path = "src/etrack/infra/auth.py"
-reason = "AuthSigner is the sinks' provider-side helper (the drivers' family): its move to providers/ is a public import path (etrack.infra.auth): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.logic-no-wire"
-path = "src/etrack/logic/channel.py"
-reason = "the channel validates a record through msgspec by design, the product's event model is the msgspec RunEvent: keeping it out of logic/ means a second model layer"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.logic-no-wire"
-path = "src/etrack/logic/handle.py"
-reason = "the channel validates a record through msgspec by design, the product's event model is the msgspec RunEvent: keeping it out of logic/ means a second model layer"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.logic-no-wire"
-path = "src/etrack/logic/viewer.py"
-reason = "the channel validates a record through msgspec by design, the product's event model is the msgspec RunEvent: keeping it out of logic/ means a second model layer"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.models-layer"
-path = "src/etrack/models/event.py"
-reason = "models/event.py and models/fact.py are the event wire model and the host-facing Fact: models/shared/ moves a public import path (etrack.models.event): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.models-layer"
-path = "src/etrack/models/fact.py"
-reason = "models/event.py and models/fact.py are the event wire model and the host-facing Fact: models/shared/ moves a public import path (etrack.models.event): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.ports-layer"
-path = "src/etrack/ports/bus.py"
-reason = "ports/<capability>.py to ports/providers/<capability>.py moves a public import path (etrack.ports.sink, which custom sinks import): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.ports-layer"
-path = "src/etrack/ports/outbox.py"
-reason = "ports/<capability>.py to ports/providers/<capability>.py moves a public import path (etrack.ports.sink, which custom sinks import): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.ports-layer"
-path = "src/etrack/ports/provider.py"
-reason = "ports/<capability>.py to ports/providers/<capability>.py moves a public import path (etrack.ports.sink, which custom sinks import): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.ports-layer"
-path = "src/etrack/ports/server.py"
-reason = "ports/<capability>.py to ports/providers/<capability>.py moves a public import path (etrack.ports.sink, which custom sinks import): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.ports-layer"
-path = "src/etrack/ports/sink.py"
-reason = "ports/<capability>.py to ports/providers/<capability>.py moves a public import path (etrack.ports.sink, which custom sinks import): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.ports-layer"
-path = "src/etrack/ports/source.py"
-reason = "ports/<capability>.py to ports/providers/<capability>.py moves a public import path (etrack.ports.sink, which custom sinks import): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.ports-layer"
-path = "src/etrack/ports/topology.py"
-reason = "ports/<capability>.py to ports/providers/<capability>.py moves a public import path (etrack.ports.sink, which custom sinks import): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.processor-single"
-path = "src/etrack/processors/fold.py"
-reason = "OpenSpan and BackEdges are companions beside the processor: the law wants them in the entity's package, which moves a public import path (etrack.processors.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.processor-single"
-path = "src/etrack/processors/layout.py"
-reason = "OpenSpan and BackEdges are companions beside the processor: the law wants them in the entity's package, which moves a public import path (etrack.processors.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.provider-surname"
-path = "src/etrack/providers/adapters/bus/anyio.py"
-reason = "a companion class beside the brand does not end in Adapter or Driver: it leaves for the brand's package with its file, which moves a public import path (etrack.providers.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.provider-surname"
-path = "src/etrack/providers/adapters/outbox/sqlite.py"
-reason = "a companion class beside the brand does not end in Adapter or Driver: it leaves for the brand's package with its file, which moves a public import path (etrack.providers.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.provider-surname"
-path = "src/etrack/providers/adapters/sink/live.py"
-reason = "a companion class beside the brand does not end in Adapter or Driver: it leaves for the brand's package with its file, which moves a public import path (etrack.providers.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.provider-surname"
-path = "src/etrack/providers/adapters/sink/prometheus.py"
-reason = "a companion class beside the brand does not end in Adapter or Driver: it leaves for the brand's package with its file, which moves a public import path (etrack.providers.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.provider-surname"
-path = "src/etrack/providers/adapters/source/langgraph.py"
-reason = "a companion class beside the brand does not end in Adapter or Driver: it leaves for the brand's package with its file, which moves a public import path (etrack.providers.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.provider-surname"
-path = "src/etrack/providers/adapters/topology/langgraph.py"
-reason = "a companion class beside the brand does not end in Adapter or Driver: it leaves for the brand's package with its file, which moves a public import path (etrack.providers.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.provider-surname"
-path = "src/etrack/providers/drivers/sink/http.py"
-reason = "a companion class beside the brand does not end in Adapter or Driver: it leaves for the brand's package with its file, which moves a public import path (etrack.providers.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "natures.provider-surname"
-path = "src/etrack/providers/drivers/sink/otlp.py"
-reason = "a companion class beside the brand does not end in Adapter or Driver: it leaves for the brand's package with its file, which moves a public import path (etrack.providers.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "ost.logic-root"
-path = "src/etrack/logic"
-reason = "logic/api.py, channel.py, handle.py and viewer.py are the public surface: category folders move a public import path (etrack.logic.api, which hosts import): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "ost.tests-mirror-src"
-path = "tests/integration/etrack/providers/drivers/sink/test_declared.py"
-reason = "scenario integration tests of the viewer have no module of their own: they move with their conftest, and cannot be run here (docker, chromium)"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "ost.tests-mirror-src"
-path = "tests/integration/etrack/ui/test_canvas.py"
-reason = "scenario integration tests of the viewer have no module of their own: they move with their conftest, and cannot be run here (docker, chromium)"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "ost.tests-mirror-src"
-path = "tests/integration/etrack/ui/test_mounts.py"
-reason = "scenario integration tests of the viewer have no module of their own: they move with their conftest, and cannot be run here (docker, chromium)"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "symbolon.no-empty-sentinel"
-path = "src/etrack/infra/config/auth.py"
-reason = "the empty string is the event wire model's absence (parent, thread_id, node, call_id...): str | None changes the public schema every sink and the viewer's canvas read, a decision of its own"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "symbolon.no-empty-sentinel"
-path = "src/etrack/infra/config/providers.py"
-reason = "the empty string is the event wire model's absence (parent, thread_id, node, call_id...): str | None changes the public schema every sink and the viewer's canvas read, a decision of its own"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "symbolon.no-empty-sentinel"
-path = "src/etrack/models/event.py"
-reason = "the empty string is the event wire model's absence (parent, thread_id, node, call_id...): str | None changes the public schema every sink and the viewer's canvas read, a decision of its own"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "symbolon.no-empty-sentinel"
-path = "src/etrack/ports/outbox.py"
-reason = "the empty string is the event wire model's absence (parent, thread_id, node, call_id...): str | None changes the public schema every sink and the viewer's canvas read, a decision of its own"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "symbolon.no-empty-sentinel"
-path = "src/etrack/ports/source.py"
-reason = "the empty string is the event wire model's absence (parent, thread_id, node, call_id...): str | None changes the public schema every sink and the viewer's canvas read, a decision of its own"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "symbolon.no-empty-sentinel"
-path = "src/etrack/ports/topology.py"
-reason = "the empty string is the event wire model's absence (parent, thread_id, node, call_id...): str | None changes the public schema every sink and the viewer's canvas read, a decision of its own"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "symbolon.no-empty-sentinel"
-path = "src/etrack/processors/fold.py"
-reason = "the empty string is the event wire model's absence (parent, thread_id, node, call_id...): str | None changes the public schema every sink and the viewer's canvas read, a decision of its own"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "symbolon.no-empty-sentinel"
-path = "src/etrack/providers/adapters/sink/prometheus.py"
-reason = "the empty string is the event wire model's absence (parent, thread_id, node, call_id...): str | None changes the public schema every sink and the viewer's canvas read, a decision of its own"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "symbolon.no-empty-sentinel"
-path = "src/etrack/providers/drivers/sink/otlp.py"
-reason = "the empty string is the event wire model's absence (parent, thread_id, node, call_id...): str | None changes the public schema every sink and the viewer's canvas read, a decision of its own"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "symbolon.no-object"
-path = "src/etrack/models/shared/payload.py"
-reason = "Payload is open by contract: a source reports the framework's own objects and the sink's encoder canonicalizes them; msgspec 0.22 cannot analyse a recursive Json alias (RecursionError on 3.14)"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "symbolon.ports-only-protocols"
-path = "src/etrack/ports/bus.py"
-reason = "Edge, LiveFrame, Refusal, EntryState, ProviderSpec and the like are values a port names: they belong to models/, which moves a public import path (etrack.ports.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "symbolon.ports-only-protocols"
-path = "src/etrack/ports/outbox.py"
-reason = "Edge, LiveFrame, Refusal, EntryState, ProviderSpec and the like are values a port names: they belong to models/, which moves a public import path (etrack.ports.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "symbolon.ports-only-protocols"
-path = "src/etrack/ports/provider.py"
-reason = "Edge, LiveFrame, Refusal, EntryState, ProviderSpec and the like are values a port names: they belong to models/, which moves a public import path (etrack.ports.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "symbolon.ports-only-protocols"
-path = "src/etrack/ports/sink.py"
-reason = "Edge, LiveFrame, Refusal, EntryState, ProviderSpec and the like are values a port names: they belong to models/, which moves a public import path (etrack.ports.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "symbolon.ports-only-protocols"
-path = "src/etrack/ports/source.py"
-reason = "Edge, LiveFrame, Refusal, EntryState, ProviderSpec and the like are values a port names: they belong to models/, which moves a public import path (etrack.ports.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "symbolon.ports-only-protocols"
-path = "src/etrack/ports/topology.py"
-reason = "Edge, LiveFrame, Refusal, EntryState, ProviderSpec and the like are values a port names: they belong to models/, which moves a public import path (etrack.ports.*): a breaking change for hosts, to land with a minor bump and a migration note, on Damien's go"
-approved = "PENDING: builder's proposal, not approved by Damien"
-
-[[tool.law.exception]]
-rule = "symbolon.read-only-field"
-path = "src/etrack/providers/adapters/sink/live.py"
-reason = "e-law false positive: LiveThread is a non-frozen slots dataclass, the adapter's own mutable state mutated in place by its owner (runs, watchers); patch pending in e-law"
-approved = "PENDING: builder's proposal, not approved by Damien"

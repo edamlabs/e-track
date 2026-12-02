@@ -4,13 +4,13 @@ from typing import TYPE_CHECKING, Any
 
 import msgspec
 
-from etrack.models.event import EventKind, EventPhase, EventView
-from etrack.providers.drivers.sink.http import HttpDriver
+from etrack.models.shared.event import EventKind, EventPhase, EventView
+from etrack.providers.drivers.sink.http.driver import HttpDriver
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from etrack.ports.sink import Item
+    from etrack.models.providers.sink import Item
 
 
 class Recall(EventView, frozen=True, kw_only=True):
@@ -19,7 +19,7 @@ class Recall(EventView, frozen=True, kw_only=True):
     run_id: str
     kind: EventKind
     phase: EventPhase
-    name: str = ""
+    name: str | None = None
     payload: dict[str, Any] = msgspec.field(default_factory=dict)
 
 

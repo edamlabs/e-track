@@ -4,7 +4,7 @@ from typing import ClassVar
 
 import pytest
 
-from etrack.models.event import EventPhase, EventView, LogView
+from etrack.models.shared.event import EventPhase, EventView, LogView
 from unit.etrack.conftest import RecordingSink
 
 

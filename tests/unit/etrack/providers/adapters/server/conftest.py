@@ -7,7 +7,7 @@ import pytest
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping
 
-    from etrack.ports.server import Asgi
+    from etrack.models.providers.server import Asgi
 
 type Message = Mapping[str, object]
 

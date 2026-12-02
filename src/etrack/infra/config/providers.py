@@ -42,7 +42,7 @@ class OtlpTarget(BaseModel):
 class HttpConfig(TypedDict, total=False):
     """An `HttpDriver`'s keyword arguments: where it sends, how it signs, batches and retries, the kinds it sends."""
 
-    endpoint: str
+    endpoint: str | None
     method: Literal["POST", "PUT"]
     auth: Auth
     headers: Mapping[str, SecretStr]
@@ -117,7 +117,7 @@ class ProviderSettings(BaseSettings):
 
     ### HTTP
     ### the URL every batch is sent to (empty: nothing leaves); how it signs (JSON: `{"type": "bearer", "token": …}`).
-    ETRACK_HTTP_ENDPOINT: str = ""
+    ETRACK_HTTP_ENDPOINT: str | None = None
     ETRACK_HTTP_METHOD: Literal["POST", "PUT"] = "POST"
     ETRACK_HTTP_AUTH: Auth = Field(default_factory=NoAuth)
     ETRACK_HTTP_HEADERS: Mapping[str, SecretStr] = Field(default_factory=dict)

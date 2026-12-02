@@ -56,7 +56,7 @@ class GoogleAuth(BaseModel):
 
     type: Literal["google"] = "google"
     scopes: tuple[str, ...] = (CLOUD_PLATFORM,)
-    quota_project: str = ""
+    quota_project: str | None = None
 
 
 type Auth = Annotated[NoAuth | HeadersAuth | BearerAuth | BasicAuth | GoogleAuth, Field(discriminator="type")]

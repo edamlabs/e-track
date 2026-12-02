@@ -5,8 +5,8 @@ import time
 
 import pytest
 
-from etrack.logic.channel import EventChannel
-from etrack.providers.adapters.bus.anyio import AnyioAdapter
+from etrack.logic.channel.channel import EventChannel
+from etrack.providers.adapters.bus.anyio.adapter import AnyioAdapter
 from unit.etrack.conftest import RecordingSink, frame
 
 

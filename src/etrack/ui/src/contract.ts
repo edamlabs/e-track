@@ -74,7 +74,7 @@ export interface Topology {
 }
 /**
  * One declared node: its id, the name a span carries when it runs, the label a person reads, what it is, its place
- * once laid out. `name` ties the node to its spans and never changes; `label` is display only — empty, the name is
+ * once laid out. `name` ties the node to its spans and never changes; `label` is display only — none, the name is
  * shown; `kind` is its nature in the spans' vocabulary (an agent, a tool, a model call…) — a plain step is a `NODE`.
  *
  * This interface was referenced by `Contract`'s JSON-Schema
@@ -83,7 +83,7 @@ export interface Topology {
 export interface TopologyNode {
   id: string;
   name: string;
-  label?: string;
+  label?: string | null;
   kind?: EventKind;
   entry?: boolean;
   exit?: boolean;
@@ -101,7 +101,7 @@ export interface TopologyEdge {
   source: string;
   target: string;
   conditional?: boolean;
-  label?: string;
+  label?: string | null;
   loop?: boolean;
 }
 /**
@@ -132,20 +132,20 @@ export interface LiveSummary {
 export interface RunEvent {
   v?: number;
   run_id: string;
-  thread_id?: string;
+  thread_id?: string | null;
   seq: number;
   id: string;
-  parent?: string;
+  parent?: string | null;
   kind: EventKind1;
   phase: EventPhase;
-  name?: string;
-  node?: string;
-  ns?: string;
+  name?: string | null;
+  node?: string | null;
+  ns?: string | null;
   step?: number | null;
   visit?: number | null;
   part?: Part | null;
-  message_id?: string;
-  call_id?: string;
+  message_id?: string | null;
+  call_id?: string | null;
   at?: string;
   latency_ms?: number | null;
   model?: ModelRef | null;
@@ -174,8 +174,8 @@ export interface RunEvent {
  * via the `definition` "ModelRef".
  */
 export interface ModelRef {
-  provider?: string;
-  name?: string;
+  provider?: string | null;
+  name?: string | null;
   params?: {
     /**
      * anything at all
@@ -207,5 +207,5 @@ export interface Usage {
  */
 export interface Failure {
   type: string;
-  message?: string;
+  message?: string | null;
 }

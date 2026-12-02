@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING, TypedDict
 
-from etrack.models.event import EventKind, EventPhase, Failure, ModelRef, Outcome, Part, RunEvent, Usage
+from etrack.models.shared.event import EventKind, EventPhase, Failure, ModelRef, Outcome, Part, RunEvent, Usage
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -38,12 +38,12 @@ class FrameFields(TypedDict, total=False):
     attributes: Payload
 
 
-def lineage(spans: dict[str, RunEvent], span: str) -> list[EventKind]:
+def lineage(spans: dict[str, RunEvent], span: str | None) -> list[EventKind]:
     """The kinds from a span up to the root."""
     return [spans[span].kind, *lineage(spans, spans[span].parent)] if span else []
 
 
-def kinds(emitted: list[RunEvent], phase: EventPhase = EventPhase.START) -> list[tuple[EventKind, str]]:
+def kinds(emitted: list[RunEvent], phase: EventPhase = EventPhase.START) -> list[tuple[EventKind, str | None]]:
     """The kind and name of every frame of a phase, in order."""
     return [(event.kind, event.name) for event in emitted if event.phase is phase]
 

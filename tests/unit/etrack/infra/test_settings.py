@@ -20,8 +20,8 @@ from etrack.infra import settings as composer
 from etrack.infra.config.providers import ProviderSettings
 from etrack.infra.defaults import defaults
 from etrack.infra.settings import Settings, settings
-from etrack.providers.adapters.bus.anyio import AnyioAdapter
-from etrack.providers.drivers.sink.otlp import OtlpDriver
+from etrack.providers.adapters.bus.anyio.adapter import AnyioAdapter
+from etrack.providers.drivers.sink.otlp.driver import OtlpDriver
 
 RESOURCES: Final[Path] = Path(__file__).resolve().parents[3] / "resources"
 SNAPSHOT: Final[Path] = RESOURCES / "settings" / "env.json"

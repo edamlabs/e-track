@@ -11,7 +11,7 @@ from litestar import Litestar, asgi
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-    from etrack.ports.server import Asgi
+    from etrack.models.providers.server import Asgi
 
 PREFIX: Final[str] = "/etrack"
 

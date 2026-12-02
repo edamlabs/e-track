@@ -14,16 +14,17 @@ from granian.server.embed import Server
 from etrack.infra.defaults import defaults
 from etrack.infra.errors import ServerError
 from etrack.infra.logger import logger
-from etrack.ports.provider import Isolation, Locality, ProviderSpec, Workload
+from etrack.models.providers.base import Isolation, Locality, ProviderSpec, Workload
+from etrack.ports.providers.server import ServerPort
 
 if TYPE_CHECKING:
     from etrack.infra.config.providers import GranianConfig
-    from etrack.ports.server import Asgi
+    from etrack.models.providers.server import Asgi
 
 PAUSE: Final[float] = 0.02
 
 
-class GranianAdapter:
+class GranianAdapter(ServerPort):
     """One app on one address, served for as long as the adapter is open."""
 
     spec: ClassVar[ProviderSpec] = ProviderSpec("granian", Locality.EMBEDDED, Workload.IO_BOUND, Isolation.LOOP)
