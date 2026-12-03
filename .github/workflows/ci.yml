@@ -28,6 +28,7 @@ jobs:
           uv run ruff format --check src tests
           uv run ty check
           uv run tach check
+          uv run law check
           uv run validate-pyproject pyproject.toml
       - name: Workflow hardening scan
         run: uv run zizmor --persona=regular .github/workflows
