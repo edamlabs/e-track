@@ -22,8 +22,8 @@ Three class attributes and one method, plus the lifecycle every provider has:
 ```python
 from typing import ClassVar
 
-from etrack.models.event import EventPhase, EventView
-from etrack.ports.provider import Isolation, Locality, ProviderSpec, Workload
+from etrack.models.shared.event import EventPhase, EventView
+from etrack.models.providers.base import Isolation, Locality, ProviderSpec, Workload
 
 
 class CostSink:
@@ -63,7 +63,7 @@ Keeps the last frames of every conversation in memory and pushes new ones to who
 UI or a reconnecting client read.
 
 ```python
-from etrack.providers.adapters.sink.live import LiveAdapter
+from etrack.providers.adapters.sink.live.adapter import LiveAdapter
 
 async with LiveAdapter() as live:
     bus.subscribe(live)

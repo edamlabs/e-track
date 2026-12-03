@@ -7,16 +7,17 @@ import asyncio
 import sys
 from datetime import timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Unpack
+from typing import TYPE_CHECKING, Unpack
 
-from etrack.models.event import EventKind, EventPhase, EventView, RunEvent
-from etrack.ports.bus import Delivery
-from etrack.providers.adapters.bus.anyio import AnyioAdapter
-from etrack.providers.adapters.outbox.sqlite import SqliteAdapter
-from etrack.providers.drivers.sink.http import HttpDriver
+from etrack.models.providers.bus import Delivery
+from etrack.models.shared.event import EventKind, EventPhase, EventView, RunEvent
+from etrack.providers.adapters.bus.anyio.adapter import AnyioAdapter
+from etrack.providers.adapters.outbox.sqlite.adapter import SqliteAdapter
+from etrack.providers.drivers.sink.http.driver import HttpDriver
 
 if TYPE_CHECKING:
     from etrack.infra.config.providers import HttpConfig
+    from etrack.models.providers.sink import Item
 
 FAST: HttpConfig = {
     "batch": 10,
@@ -41,7 +42,7 @@ class TurnDriver(HttpDriver):
     def accept(self, view: EventView) -> bool:
         return isinstance(view, RunEvent) and view.kind is EventKind.RUN
 
-    def encode(self, view: EventView) -> Any:
+    def encode(self, view: EventView) -> Item:
         return {"turn": RunEvent.project(view).run_id}
 
     def key(self, view: EventView, content: bytes) -> str:

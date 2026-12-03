@@ -1,14 +1,14 @@
 """tests/unit/etrack/providers/drivers/sink: in-memory OTLP exporters and a small run (a run span, an LLM under it) to send."""
 
 from datetime import timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Unpack
 
 import pytest
 from opentelemetry.sdk._logs.export import InMemoryLogRecordExporter
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from etrack.infra.config.providers import HttpConfig
-from etrack.models.event import EventKind, EventPhase, ModelRef, Usage
+from etrack.models.shared.event import EventKind, EventPhase, ModelRef, Usage
 from unit.etrack.conftest import RUN, frame
 
 if TYPE_CHECKING:
@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
     type Configure = Callable[..., HttpConfig]
 
-    from etrack.providers.drivers.sink.otlp import OtlpDriver
+    from etrack.providers.drivers.sink.otlp.driver import OtlpDriver
 
 
 @pytest.fixture
@@ -80,7 +80,7 @@ def settings() -> Configure:
     """`settings(url, **fields)`: an HTTP sink's keyword arguments — no timer in the way, a backoff of a millisecond,
     the fields given on top."""
 
-    def build(url: str, **fields: Any) -> HttpConfig:
+    def build(url: str | None, **fields: Unpack[HttpConfig]) -> HttpConfig:
         return HttpConfig(
             **{"endpoint": url, "flush": timedelta(seconds=30), "backoff": timedelta(milliseconds=1)} | fields
         )

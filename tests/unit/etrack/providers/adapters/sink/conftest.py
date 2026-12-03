@@ -5,8 +5,8 @@ from typing import TYPE_CHECKING
 import anyio
 import pytest
 
-from etrack.ports.sink import LiveFrame
-from etrack.providers.adapters.sink.live import LiveAdapter
+from etrack.models.providers.sink import LiveFrame
+from etrack.providers.adapters.sink.live.adapter import LiveAdapter
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable

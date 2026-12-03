@@ -7,13 +7,13 @@ import pytest
 from deepagents import create_deep_agent
 from langchain_core.tools import tool
 
-from etrack.logic.api import Tracker
-from etrack.logic.channel import EventChannel
-from etrack.models.event import EventPhase, RunEvent
-from etrack.providers.adapters.bus.anyio import AnyioAdapter
-from etrack.providers.adapters.sink.live import LiveAdapter
-from etrack.providers.adapters.source.langgraph import LanggraphSourceAdapter
-from etrack.providers.drivers.sink.otlp import OtlpDriver
+from etrack.logic.channel.channel import EventChannel
+from etrack.logic.tracker.tracker import Tracker
+from etrack.models.shared.event import EventPhase, RunEvent
+from etrack.providers.adapters.bus.anyio.adapter import AnyioAdapter
+from etrack.providers.adapters.sink.live.adapter import LiveAdapter
+from etrack.providers.adapters.source.langgraph.adapter import LanggraphSourceAdapter
+from etrack.providers.drivers.sink.otlp.driver import OtlpDriver
 from support.model import call, script
 
 if TYPE_CHECKING:

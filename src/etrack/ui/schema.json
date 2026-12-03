@@ -35,7 +35,7 @@
     },
     "TopologyNode": {
       "title": "TopologyNode",
-      "description": "One declared node: its id, the name a span carries when it runs, the label a person reads, what it is, its place\nonce laid out. `name` ties the node to its spans and never changes; `label` is display only — empty, the name is\nshown; `kind` is its nature in the spans' vocabulary (an agent, a tool, a model call…) — a plain step is a `NODE`.",
+      "description": "One declared node: its id, the name a span carries when it runs, the label a person reads, what it is, its place\nonce laid out. `name` ties the node to its spans and never changes; `label` is display only — none, the name is\nshown; `kind` is its nature in the spans' vocabulary (an agent, a tool, a model call…) — a plain step is a `NODE`.",
       "type": "object",
       "properties": {
         "id": {
@@ -45,8 +45,15 @@
           "type": "string"
         },
         "label": {
-          "type": "string",
-          "default": ""
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "kind": {
           "$ref": "#/$defs/EventKind",
@@ -112,8 +119,15 @@
           "default": false
         },
         "label": {
-          "type": "string",
-          "default": ""
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "loop": {
           "type": "boolean",
@@ -161,14 +175,21 @@
       "properties": {
         "v": {
           "type": "integer",
-          "default": 1
+          "default": 2
         },
         "run_id": {
           "type": "string"
         },
         "thread_id": {
-          "type": "string",
-          "default": ""
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "seq": {
           "type": "integer"
@@ -177,8 +198,15 @@
           "type": "string"
         },
         "parent": {
-          "type": "string",
-          "default": ""
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "kind": {
           "$ref": "#/$defs/EventKind"
@@ -187,16 +215,37 @@
           "$ref": "#/$defs/EventPhase"
         },
         "name": {
-          "type": "string",
-          "default": ""
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "node": {
-          "type": "string",
-          "default": ""
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "ns": {
-          "type": "string",
-          "default": ""
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "step": {
           "anyOf": [
@@ -232,12 +281,26 @@
           "default": null
         },
         "message_id": {
-          "type": "string",
-          "default": ""
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "call_id": {
-          "type": "string",
-          "default": ""
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "at": {
           "type": "string"
@@ -321,10 +384,18 @@
         },
         "payload": {
           "type": "object",
+          "additionalProperties": {
+            "description": "anything at all",
+            "tsType": "unknown"
+          },
           "default": {}
         },
         "attributes": {
           "type": "object",
+          "additionalProperties": {
+            "description": "anything at all",
+            "tsType": "unknown"
+          },
           "default": {}
         }
       },
@@ -367,15 +438,33 @@
       "type": "object",
       "properties": {
         "provider": {
-          "type": "string",
-          "default": ""
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "name": {
-          "type": "string",
-          "default": ""
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "params": {
           "type": "object",
+          "additionalProperties": {
+            "description": "anything at all",
+            "tsType": "unknown"
+          },
           "default": {}
         }
       },
@@ -433,8 +522,15 @@
           "type": "string"
         },
         "message": {
-          "type": "string",
-          "default": ""
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [

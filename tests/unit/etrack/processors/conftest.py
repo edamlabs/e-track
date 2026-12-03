@@ -1,17 +1,19 @@
 """tests/unit/etrack/processors: the fold on a fixed run scope with the frames it emits, edges to feed it, graphs to lay out."""
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Unpack
 
 import pytest
 
-from etrack.models.event import EventKind, RunEvent, RunScope
-from etrack.ports.source import Edge
-from etrack.ports.topology import Topology, TopologyEdge, TopologyNode
-from etrack.processors.fold import FoldProcessor
+from etrack.models.providers.source import Edge
+from etrack.models.providers.topology import Topology, TopologyEdge, TopologyNode
+from etrack.models.shared.event import EventKind, RunEvent, RunScope
+from etrack.processors.fold.processor import FoldProcessor
 from unit.etrack.conftest import RUN
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from etrack.providers.adapters.source.langgraph.models import EdgeFields
 
 
 @pytest.fixture
@@ -33,8 +35,14 @@ def fold(scope: RunScope, emitted: list[RunEvent]) -> FoldProcessor:
 def edge() -> Callable[..., Edge]:
     """An edge of span `span`: a NODE under `parent` unless told otherwise, named after the span."""
 
-    def build(span: str, parent: str = "", kind: EventKind | None = EventKind.NODE, **fields: Any) -> Edge:
-        return Edge(id=span, parent=parent, kind=kind, name=fields.pop("name", span), **fields)
+    def build(
+        span: str,
+        parent: str = "",
+        kind: EventKind | None = EventKind.NODE,
+        name: str | None = None,
+        **fields: Unpack[EdgeFields],
+    ) -> Edge:
+        return Edge(id=span, parent=parent, kind=kind, name=name or span, **fields)
 
     return build
 

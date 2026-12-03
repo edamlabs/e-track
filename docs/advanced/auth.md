@@ -43,7 +43,7 @@ refreshed.
 | `GoogleAuth` | default | |
 |---|---|---|
 | `scopes` | `cloud-platform` | the OAuth scopes asked for |
-| `quota_project` | `""` | billed for the calls (`x-goog-user-project`); the Telemetry API requires one |
+| `quota_project` | none | billed for the calls (`x-goog-user-project`); the Telemetry API requires one |
 
 No credentials → `AuthError` when the driver opens, never at the first send. Install `e-track[auth]` (the `otel` and
 `http` extras include it).

@@ -14,9 +14,9 @@ from litestar.testing import AsyncTestClient
 
 from etrack.api.viewer import DIST, ViewerApi
 from etrack.infra.config.providers import GranianConfig
-from etrack.ports.topology import Topology
+from etrack.models.providers.topology import Topology
 from etrack.providers.adapters.server.granian import GranianAdapter
-from etrack.providers.adapters.sink.live import LiveAdapter
+from etrack.providers.adapters.sink.live.adapter import LiveAdapter
 from support.port import free_port
 from support.sse import sse
 from unit.etrack.conftest import frame

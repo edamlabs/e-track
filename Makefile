@@ -18,7 +18,7 @@ export PYTHONPATH := $(CURDIR)/src
 UI      := src/etrack/ui
 
 ##### TARGETS #####
-.PHONY: help install sync lock lint type arch validate harden hooks test integration cov docs docs-serve ui ui-check ui-types build check ci clean
+.PHONY: help install sync lock lint type law arch validate harden hooks test integration cov docs docs-serve ui ui-check ui-types build check ci clean
 
 help:
 	@printf "$(BOLD)$(CYAN)$(PROJECT)$(RESET) $(GRAY)· uv · ruff · ty · tach · pytest · zensical — run tracking for agent systems$(RESET)\n\n"
@@ -44,6 +44,9 @@ lint: ## ruff check + format
 
 type: ## ty type check
 	@uv run ty check
+
+law: ## e-law: the house law (eager catalogue)
+	@uv run law check
 
 arch: ## enforce import architecture (tach)
 	@uv run tach check
@@ -91,11 +94,11 @@ ui-types: ## regenerate the canvas's types from msgspec's JSON Schema of the API
 # — release —
 build: ui ## canvas, then sdist + wheel into dist/, then import the wheel in a clean env (what the release job runs)
 	@rm -rf dist && uv build -q
-	@uv run --isolated --no-project --with "$$(ls dist/*.whl)[all]" python -I -c "import etrack.logic.api, etrack.logic.viewer, etrack.providers.adapters.server.granian, etrack.providers.drivers.sink.otlp, etrack.providers.adapters.source.langgraph, etrack.api.viewer as v; assert (v.DIST / 'index.html').is_file(), 'canvas missing from the wheel'; print('wheel ok, canvas in')"
+	@uv run --isolated --no-project --with "$$(ls dist/*.whl)[all]" python -I -c "import etrack.logic.tracker.tracker, etrack.logic.viewer.viewer, etrack.providers.adapters.server.granian, etrack.providers.drivers.sink.otlp.driver, etrack.providers.adapters.source.langgraph.adapter, etrack.api.viewer as v; assert (v.DIST / 'index.html').is_file(), 'canvas missing from the wheel'; print('wheel ok, canvas in')"
 
 # — aggregate —
-check: lint type arch validate test ## fast local gate: lint + type + arch + validate + test
-ci: lint type arch validate harden ui-check docs cov integration build ## full pipeline: every gate CI runs, in one command
+check: lint type law arch validate test ## fast local gate: lint + type + arch + validate + test
+ci: lint type law arch validate harden ui-check docs cov integration build ## full pipeline: every gate CI runs, in one command
 
 clean: ## remove caches + build artifacts
 	@find . -type d \( -name __pycache__ -o -name .pytest_cache -o -name .ruff_cache \) -exec rm -rf {} + 2>/dev/null || true

@@ -1,6 +1,6 @@
 """tests/unit/etrack/logic: a one-node LangGraph agent for the tracker to follow, and the fields of a valid frame."""
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from langgraph.graph import START, MessagesState
@@ -9,9 +9,12 @@ from support.graph import state_graph
 from support.model import script
 from unit.etrack.conftest import RUN
 
+if TYPE_CHECKING:
+    from langgraph.graph.state import CompiledStateGraph
+
 
 @pytest.fixture
-def graph() -> Any:
+def graph() -> CompiledStateGraph:
     """A compiled graph whose single `agent` node answers "hola"."""
     model = script("hola")
 

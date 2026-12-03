@@ -40,11 +40,11 @@ Python 3.14+, typed (`py.typed`).
 ## Usage
 
 ```python
-from etrack.logic.api import Tracker
-from etrack.logic.channel import EventChannel
-from etrack.providers.adapters.bus.anyio import AnyioAdapter
-from etrack.providers.adapters.source.langgraph import LanggraphSourceAdapter
-from etrack.providers.drivers.sink.otlp import OtlpDriver
+from etrack.logic.tracker.tracker import Tracker
+from etrack.logic.channel.channel import EventChannel
+from etrack.providers.adapters.bus.anyio.adapter import AnyioAdapter
+from etrack.providers.adapters.source.langgraph.adapter import LanggraphSourceAdapter
+from etrack.providers.drivers.sink.otlp.driver import OtlpDriver
 
 async with OtlpDriver() as otlp:                     # targets from ETRACK_OTLP_TARGETS
     bus = AnyioAdapter()

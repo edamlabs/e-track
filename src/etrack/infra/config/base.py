@@ -4,7 +4,7 @@ Every cluster inherits from here, and `infra/settings` merges them into the one 
 config file < secrets < `.env` < environment < kwargs. A field is its environment variable, UPPERCASE, exact: there
 is no prefix to add and no alias to remember. Credentials are `SecretStr`, masked everywhere but at the wire."""
 
-from typing import Final
+from typing import Final, override
 
 from pydantic_settings import (
     BaseSettings as SettingsBase,
@@ -40,7 +40,19 @@ class BaseSettings(SettingsBase):
         nested_model_default_partial_update=True,
     )
 
+    ##### PRIVATE #####
+
+    @staticmethod
+    def _settings_customise_sources_files(settings_cls: type[SettingsBase]) -> tuple[PydanticBaseSettingsSource, ...]:
+        """The configured config-file sources only: absent format, absent source."""
+        return tuple(source(settings_cls) for key, source in FILE_SOURCES if settings_cls.model_config.get(key))
+
+    ############################################################
+
+    ##### PUBLIC #####
+
     @classmethod
+    @override
     def settings_customise_sources(
         cls,
         settings_cls: type[SettingsBase],
@@ -55,10 +67,5 @@ class BaseSettings(SettingsBase):
             env_settings,
             dotenv_settings,
             file_secret_settings,
-            *cls._settings_customise_files(settings_cls),
+            *cls._settings_customise_sources_files(settings_cls),
         )
-
-    @staticmethod
-    def _settings_customise_files(settings_cls: type[SettingsBase]) -> tuple[PydanticBaseSettingsSource, ...]:
-        """The configured config-file sources only: absent format, absent source."""
-        return tuple(source(settings_cls) for key, source in FILE_SOURCES if settings_cls.model_config.get(key))

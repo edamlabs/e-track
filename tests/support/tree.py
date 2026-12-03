@@ -12,6 +12,8 @@ from typing import Final
 PACKAGE: Final = Path(__file__).resolve().parents[2] / "src" / "etrack"
 LIMIT: Final = 120
 LIFECYCLE: Final = ("__aenter__", "__aexit__", "health")
+### the modules of a provider's package that hold no provider: what it hands out, corrects, speaks or runs on.
+COMPANIONS: Final = frozenset({"auth", "bank", "base", "handle", "models", "ports", "vendor", "wires"})
 FORBIDDEN: Final[dict[str, frozenset[str]]] = {
     "models": frozenset({"ports", "providers", "processors", "logic", "infra", "api"}),
     "ports": frozenset({"providers", "processors", "logic", "api"}),
@@ -24,11 +26,19 @@ FORBIDDEN: Final[dict[str, frozenset[str]]] = {
     "ops": frozenset({"ports", "providers", "processors", "logic", "models", "api"}),
 }
 FRAMEWORKS: Final[dict[str, frozenset[str]]] = {
-    "langchain_core": frozenset({"providers/adapters/source/langgraph.py"}),
-    "langgraph": frozenset({"providers/adapters/source/langgraph.py", "providers/adapters/topology/langgraph.py"}),
-    "opentelemetry": frozenset({"providers/drivers/sink/otlp.py"}),
-    "rustworkx": frozenset({"processors/layout.py"}),
-    "eserde": frozenset({"providers/drivers/sink/otlp.py", "api/viewer.py"}),
+    "langchain_core": frozenset(
+        {"providers/adapters/source/langgraph/adapter.py", "providers/adapters/source/langgraph/vendor.py"}
+    ),
+    "langgraph": frozenset(
+        {
+            "providers/adapters/source/langgraph/adapter.py",
+            "providers/adapters/source/langgraph/vendor.py",
+            "providers/adapters/topology/langgraph/adapter.py",
+        }
+    ),
+    "opentelemetry": frozenset({"providers/drivers/sink/otlp/driver.py", "providers/drivers/sink/otlp/vendor.py"}),
+    "rustworkx": frozenset({"processors/layout/processor.py", "processors/layout/vendor.py"}),
+    "eserde": frozenset({"providers/drivers/sink/otlp/driver.py", "api/viewer.py"}),
     "litestar": frozenset({"api/viewer.py"}),
     "granian": frozenset({"providers/adapters/server/granian.py"}),
 }
@@ -52,8 +62,14 @@ def names(path: Path) -> set[str]:
 
 
 def layers(path: Path) -> set[str]:
-    """The layers of the package a file imports."""
-    return {name.split(".")[1] for name in names(path) if name.startswith("etrack.")}
+    """The layers of the package a file imports — a provider's own companions (`models`, `vendor`…) not among them."""
+    own = dotted(path).split(".")
+
+    def companion(name: str) -> bool:
+        parts = name.split(".")
+        return parts[-1] in COMPANIONS and parts[:4] == own[:4] and own[1] == "providers"
+
+    return {name.split(".")[1] for name in names(path) if name.startswith("etrack.") and not companion(name)}
 
 
 def providers() -> list[tuple[str, type]]:
@@ -75,8 +91,22 @@ def providers() -> list[tuple[str, type]]:
 CASES: Final = [(folder, path) for folder in FORBIDDEN for path in modules(folder)]
 EVERY: Final = modules(".")
 PROVIDERS: Final = providers()
-PORTS: Final = frozenset(path.stem for path in modules("ports")) - {"provider"}
-BRANDS: Final = Counter(cls.__module__.split(".")[-1] for _, cls in PROVIDERS)
+PORTS: Final = frozenset(path.stem for path in modules("ports/providers")) - {"base"}
+HOLDERS: Final = [
+    path
+    for folder in ("providers/drivers", "providers/adapters")
+    for path in modules(folder)
+    if path.stem not in COMPANIONS
+]
+
+
+def lineage(cls: type) -> tuple[str, str]:
+    """The capability and the brand of a provider: `<capability>/<brand>/adapter.py`, or `<capability>/<brand>.py`."""
+    *_, capability, brand, entity = cls.__module__.split(".")
+    return (capability, brand) if entity in {"adapter", "driver"} else (brand, entity)
+
+
+BRANDS: Final = Counter(lineage(cls)[1] for _, cls in PROVIDERS)
 MODULES: Final = [
     (path.relative_to(PACKAGE).with_suffix("").as_posix(), ast.get_docstring(ast.parse(path.read_text("utf-8"))))
     for path in sorted(PACKAGE.rglob("*.py"))

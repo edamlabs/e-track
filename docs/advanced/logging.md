@@ -9,9 +9,9 @@ A channel without a bus stands alone: every event is validated and forwarded as 
 tracking becomes structured logging — no sink, no worker, nothing to open.
 
 ```python
-from etrack.logic.api import Tracker
-from etrack.logic.channel import EventChannel
-from etrack.providers.adapters.source.langgraph import LanggraphSourceAdapter
+from etrack.logic.tracker.tracker import Tracker
+from etrack.logic.channel.channel import EventChannel
+from etrack.providers.adapters.source.langgraph.adapter import LanggraphSourceAdapter
 
 tracker = Tracker(EventChannel(), LanggraphSourceAdapter())
 ```

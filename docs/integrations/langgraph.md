@@ -5,7 +5,7 @@ subagents — through LangChain's callbacks: inline, on the caller's thread, no 
 wrapped or rebuilt; it only gets a config with one more callback. Install `e-track[langgraph]`.
 
 ```python
-from etrack.providers.adapters.source.langgraph import LanggraphSourceAdapter
+from etrack.providers.adapters.source.langgraph.adapter import LanggraphSourceAdapter
 
 source = LanggraphSourceAdapter(mcp=frozenset({"onto_query", "web_search"}))
 tracker = Tracker(EventChannel(bus), source)

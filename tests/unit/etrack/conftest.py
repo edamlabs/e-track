@@ -5,22 +5,23 @@ view it is sent (whole record, every phase), `SlowSink` one that takes its time 
 raises. `frame` builds a valid `RunEvent` with only the fields a test cares about."""
 
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, ClassVar, Self
+from typing import TYPE_CHECKING, Any, ClassVar, Self, Unpack
 
 import anyio
 import msgspec
 import pytest
 
-from etrack.models.event import EventKind, EventPhase, EventView, RunEvent
-from etrack.ports.bus import Delivery
-from etrack.ports.provider import Isolation, Locality, ProviderSpec, Workload
+from etrack.models.providers.base import Isolation, Locality, ProviderSpec, Workload
+from etrack.models.providers.bus import Delivery
+from etrack.models.shared.event import EventKind, EventPhase, EventView, RunEvent
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from etrack.models.event import Redact
-    from etrack.ports.bus import Select
-    from etrack.ports.sink import SinkPort
+    from etrack.models.providers.bus import Select
+    from etrack.models.shared.event import Redact
+    from etrack.ports.providers.sink import SinkPort
+    from support.events import FrameFields
 
 RUN = "0" * 31 + "1"
 
@@ -79,6 +80,11 @@ class RecordingSink:
     async def health(self) -> bool:
         return True
 
+    @property
+    def events(self) -> list[RunEvent]:
+        """The views kept, each read as the frame it narrows."""
+        return [RunEvent.project(view) for view in self.views]
+
     async def send(self, view: EventView) -> None:
         self.views.append(view)
 
@@ -103,7 +109,7 @@ class BrokenSink(RecordingSink):
         raise RuntimeError(msg)
 
 
-def frame(seq: int = 0, phase: EventPhase = EventPhase.START, **fields: Any) -> RunEvent:
+def frame(seq: int = 0, phase: EventPhase = EventPhase.START, **fields: Unpack[FrameFields]) -> RunEvent:
     """A valid frame of run RUN: span `s{seq}` unless named, a NODE unless told otherwise."""
     base: dict[str, Any] = {"run_id": RUN, "thread_id": "t1", "seq": seq, "id": f"s{seq}", "kind": EventKind.NODE}
     return msgspec.convert({**base, "phase": phase, **fields}, RunEvent)

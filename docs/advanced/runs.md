@@ -4,7 +4,7 @@ The code a run calls — a node, a tool, a middleware, a plain function three ca
 handed it. `Tracker.track` binds the run in a context variable for its block; LangGraph carries it into every task.
 
 ```python
-from etrack.logic.handle import run
+from etrack.logic.run.handle import run
 ```
 
 Outside a run every call below is a no-op: the same code runs tracked and untracked, and never fails for want of a
@@ -53,7 +53,7 @@ a session, a tenant, a user id that each span's backend should see.
 from enum import StrEnum, auto
 from typing import ClassVar
 
-from etrack.models.fact import Fact
+from etrack.models.shared.fact import Fact
 
 
 class Area(StrEnum):

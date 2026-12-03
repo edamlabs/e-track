@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, Final
 import anyio
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
 PAUSE: Final[float] = 0.2
@@ -57,7 +58,9 @@ class Sandbox:
             _ = failure.close()
             return []
 
-    async def _common_poll(self, least: int, read: Any, *args: str) -> list[dict[str, Any]]:
+    async def _common_poll(
+        self, least: int, read: Callable[..., list[dict[str, Any]]], *args: str
+    ) -> list[dict[str, Any]]:
         with anyio.fail_after(self.wait):
             ### each service ingests on its own clock: the read repeats until the whole run shows up.
             while len(found := await anyio.to_thread.run_sync(read, *args)) < least:  # noqa: ASYNC110 — a remote service signals nothing

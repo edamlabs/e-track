@@ -8,9 +8,9 @@ The viewer draws your agent's graph and lights it as runs go through it, one con
 ## Start it
 
 ```python
-from etrack.logic.viewer import Viewer
+from etrack.logic.viewer.viewer import Viewer
 from etrack.providers.adapters.server.granian import GranianAdapter
-from etrack.providers.adapters.topology.langgraph import LanggraphTopologyAdapter
+from etrack.providers.adapters.topology.langgraph.adapter import LanggraphTopologyAdapter
 
 # live: the LiveAdapter on the bus
 viewer = Viewer(watch=live, topology=LanggraphTopologyAdapter().read(graph))

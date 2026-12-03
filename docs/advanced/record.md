@@ -4,7 +4,7 @@ Everything e-track produces is one type: `RunEvent`, one frame per edge of a spa
 ends, fails, or happens at once. Every sink, every backend and the viewer read this record and nothing else.
 
 ```python
-from etrack.models.event import EventKind, EventPhase, Part, RunEvent
+from etrack.models.shared.event import EventKind, EventPhase, Part, RunEvent
 ```
 
 ## A frame
@@ -13,7 +13,7 @@ An LLM call's `end` frame, as a sink receives it (the values are illustrative; t
 
 ```json
 {
-  "v": 1,
+  "v": 2,
   "run_id": "019a4f1c8e2b7d3a9c5e0f1a2b3c4d5e",
   "thread_id": "t1",
   "seq": 7,
@@ -23,12 +23,12 @@ An LLM call's `end` frame, as a sink receives it (the values are illustrative; t
   "phase": "end",
   "name": "gpt-5",
   "node": "agent",
-  "ns": "",
+  "ns": null,
   "step": 2,
   "visit": 1,
   "part": null,
   "message_id": "019a4f1c8e2b7f10a3b4c5d6e7f80912",
-  "call_id": "",
+  "call_id": null,
   "at": "2026-11-03T16:31:21.383195Z",
   "latency_ms": 812.4,
   "model": {"provider": "openai", "name": "gpt-5", "params": {"temperature": 0}},
@@ -46,6 +46,7 @@ An LLM call's `end` frame, as a sink receives it (the values are illustrative; t
 
 | Field | What it says |
 |---|---|
+| `v` | the record's schema version: 2 since 0.7 — an absent text is `null`; a frame of version 1, which carries `""`, still reads and means the same |
 | `run_id` | the run — 32 hex, uuid7. It is also the W3C trace id: Langfuse, Phoenix, the viewer and your logs name the run alike |
 | `thread_id` | the conversation the run belongs to; several runs share it |
 | `seq` | the frame's order within the run, from 0, contiguous |
@@ -105,7 +106,7 @@ A client never has to read the whole record. It declares a view — a subset of 
 narrows any event onto it:
 
 ```python
-from etrack.models.event import EventKind, EventPhase, EventView, Usage
+from etrack.models.shared.event import EventKind, EventPhase, EventView, Usage
 
 
 class Cost(EventView, frozen=True, kw_only=True):
@@ -128,5 +129,5 @@ Two ways, neither breaks a reader:
 
 - **The `attributes` bag**, namespaced by its owner: put the run's own facts under `app.` in your LangGraph
   config's metadata and they land on the root span (→ [LangGraph](../integrations/langgraph.md#the-runs-own-facts)).
-- **A subclass**: `class MyEvent(RunEvent, frozen=True, kw_only=True): tenant: str = ""`, handed to
+- **A subclass**: `class MyEvent(RunEvent, frozen=True, kw_only=True): tenant: str | None = None`, handed to
   `EventChannel(bus, model=MyEvent)` — every frame is validated into it.

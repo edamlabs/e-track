@@ -5,6 +5,7 @@ masked everywhere but at the wire. `google` reads Application Default Credential
 gcloud login, or the metadata server on Google Cloud) and keeps a fresh OAuth token; `quota_project` is billed for
 the calls (`x-goog-user-project`), required by the Telemetry API."""
 
+from collections.abc import Mapping
 from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
@@ -26,7 +27,7 @@ class HeadersAuth(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     type: Literal["headers"] = "headers"
-    headers: dict[str, SecretStr] = Field(default_factory=dict)
+    headers: Mapping[str, SecretStr] = Field(default_factory=dict)
 
 
 class BearerAuth(BaseModel):
@@ -55,7 +56,7 @@ class GoogleAuth(BaseModel):
 
     type: Literal["google"] = "google"
     scopes: tuple[str, ...] = (CLOUD_PLATFORM,)
-    quota_project: str = ""
+    quota_project: str | None = None
 
 
 type Auth = Annotated[NoAuth | HeadersAuth | BearerAuth | BasicAuth | GoogleAuth, Field(discriminator="type")]

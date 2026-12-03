@@ -3,10 +3,10 @@
 Three objects, built once at startup; one `with` per run.
 
 ```python
-from etrack.logic.api import Tracker
-from etrack.logic.channel import EventChannel
-from etrack.providers.adapters.bus.anyio import AnyioAdapter
-from etrack.providers.adapters.source.langgraph import LanggraphSourceAdapter
+from etrack.logic.tracker.tracker import Tracker
+from etrack.logic.channel.channel import EventChannel
+from etrack.providers.adapters.bus.anyio.adapter import AnyioAdapter
+from etrack.providers.adapters.source.langgraph.adapter import LanggraphSourceAdapter
 
 # carries the events to the sinks
 bus = AnyioAdapter()

@@ -1,20 +1,24 @@
 """tests/unit/etrack/providers/adapters/server: the smallest ASGI app a server can be handed."""
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import pytest
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from collections.abc import Awaitable, Callable, Mapping
 
-type Asgi = Callable[[dict[str, Any], Any, Any], Awaitable[None]]
+    from etrack.models.providers.server import Asgi
+
+type Message = Mapping[str, object]
 
 
 @pytest.fixture
 def hello() -> Asgi:
     """200 and a word for every request, lifespan accepted."""
 
-    async def app(scope: dict[str, Any], receive: Any, send: Any) -> None:
+    async def app(
+        scope: Message, receive: Callable[[], Awaitable[Message]], send: Callable[[Message], Awaitable[None]]
+    ) -> None:
         match scope["type"]:
             case "lifespan":
                 ### a lifespan loop answers every message until shutdown.

@@ -19,7 +19,7 @@ class ScriptedModel(GenericFakeChatModel):
     One chunk per message, content blocks (reasoning, text) and tool calls together, usage on the chunk: the stock fake
     streams nothing for a tool-call-only message, which is what an agent's model mostly says."""
 
-    def bind_tools(self, tools: Sequence[Any], **kwargs: Any) -> Self:
+    def bind_tools(self, tools: Sequence[object], **kwargs: object) -> Self:
         return self
 
     def _stream(
@@ -27,7 +27,7 @@ class ScriptedModel(GenericFakeChatModel):
         messages: list[BaseMessage],
         stop: list[str] | None = None,
         run_manager: CallbackManagerForLLMRun | None = None,
-        **kwargs: Any,
+        **kwargs: object,
     ) -> Iterator[ChatGenerationChunk]:
         said = next(self.messages)
         message = AIMessage(said) if isinstance(said, str) else said
@@ -55,7 +55,7 @@ def script(*messages: AIMessage | str) -> ScriptedModel:
     return ScriptedModel(messages=iter(messages))
 
 
-def call(name: str, call_id: str, **args: Any) -> AIMessage:
+def call(name: str, call_id: str, **args: object) -> AIMessage:
     """A model turn that calls one tool."""
     return AIMessage("", tool_calls=[{"name": name, "args": args, "id": call_id, "type": "tool_call"}])
 

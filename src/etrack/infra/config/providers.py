@@ -5,9 +5,10 @@ The value types every provider takes beside them: a provider is built with keywo
 HTTP driver read from the environment; a custom driver built on `HttpDriver` passes its own endpoint and auth — one
 endpoint per instance, as many instances as systems."""
 
+from collections.abc import Mapping
 from datetime import timedelta
 from enum import StrEnum, auto
-from typing import Annotated, Literal, TypedDict
+from typing import Annotated, Final, Literal, TypedDict
 
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, PositiveInt, SecretStr, TypeAdapter
 
@@ -33,7 +34,7 @@ class OtlpTarget(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     endpoint: str
-    headers: dict[str, SecretStr] = Field(default_factory=dict)
+    headers: Mapping[str, SecretStr] = Field(default_factory=dict)
     auth: Auth = Field(default_factory=NoAuth)
 
 
@@ -41,10 +42,10 @@ class OtlpTarget(BaseModel):
 class HttpConfig(TypedDict, total=False):
     """An `HttpDriver`'s keyword arguments: where it sends, how it signs, batches and retries, the kinds it sends."""
 
-    endpoint: str
+    endpoint: str | None
     method: Literal["POST", "PUT"]
     auth: Auth
-    headers: dict[str, SecretStr]
+    headers: Mapping[str, SecretStr]
     encoding: Encoding
     batch: PositiveInt
     flush: timedelta
@@ -61,13 +62,13 @@ class HttpConfig(TypedDict, total=False):
 class OtlpConfig(TypedDict, total=False):
     """An `OtlpDriver`'s keyword arguments: its collectors, the signals that leave, how fast, under which service."""
 
-    targets: dict[str, OtlpTarget]
+    targets: Mapping[str, OtlpTarget]
     traces: bool
     logs: bool
     timeout: timedelta
     flush: timedelta
     service: str
-    attributes: dict[str, str]
+    attributes: Mapping[str, str]
 
 
 class AnyioConfig(TypedDict, total=False):
@@ -100,12 +101,12 @@ class PrometheusConfig(TypedDict, total=False):
 
 
 ### each value validated as the fields are: a keyword argument out of range is refused at construction.
-HTTP: TypeAdapter[HttpConfig] = TypeAdapter(HttpConfig)
-OTLP: TypeAdapter[OtlpConfig] = TypeAdapter(OtlpConfig)
-ANYIO: TypeAdapter[AnyioConfig] = TypeAdapter(AnyioConfig)
-GRANIAN: TypeAdapter[GranianConfig] = TypeAdapter(GranianConfig)
-LIVE: TypeAdapter[LiveConfig] = TypeAdapter(LiveConfig)
-PROMETHEUS: TypeAdapter[PrometheusConfig] = TypeAdapter(PrometheusConfig)
+HTTP: Final[TypeAdapter[HttpConfig]] = TypeAdapter(HttpConfig)
+OTLP: Final[TypeAdapter[OtlpConfig]] = TypeAdapter(OtlpConfig)
+ANYIO: Final[TypeAdapter[AnyioConfig]] = TypeAdapter(AnyioConfig)
+GRANIAN: Final[TypeAdapter[GranianConfig]] = TypeAdapter(GranianConfig)
+LIVE: Final[TypeAdapter[LiveConfig]] = TypeAdapter(LiveConfig)
+PROMETHEUS: Final[TypeAdapter[PrometheusConfig]] = TypeAdapter(PrometheusConfig)
 
 
 ##### SETTINGS #####
@@ -116,10 +117,10 @@ class ProviderSettings(BaseSettings):
 
     ### HTTP
     ### the URL every batch is sent to (empty: nothing leaves); how it signs (JSON: `{"type": "bearer", "token": …}`).
-    ETRACK_HTTP_ENDPOINT: str = ""
+    ETRACK_HTTP_ENDPOINT: str | None = None
     ETRACK_HTTP_METHOD: Literal["POST", "PUT"] = "POST"
     ETRACK_HTTP_AUTH: Auth = Field(default_factory=NoAuth)
-    ETRACK_HTTP_HEADERS: dict[str, SecretStr] = Field(default_factory=dict)
+    ETRACK_HTTP_HEADERS: Mapping[str, SecretStr] = Field(default_factory=dict)
     ETRACK_HTTP_ENCODING: Encoding = Encoding.NDJSON
     ### events per request at most; the longest an event waits for its batch; per request.
     ETRACK_HTTP_BATCH: PositiveInt = 100
@@ -145,7 +146,7 @@ class ProviderSettings(BaseSettings):
 
     ### OTLP
     ### collectors by name as JSON (`{"langfuse": {"endpoint": …, "headers": {…}}}`); none: spans minted, never exported.
-    ETRACK_OTLP_TARGETS: dict[str, OtlpTarget] = Field(default_factory=dict)
+    ETRACK_OTLP_TARGETS: Mapping[str, OtlpTarget] = Field(default_factory=dict)
     ETRACK_OTLP_TRACES: bool = True
     ETRACK_OTLP_LOGS: bool = False
     ### per-export deadline; how often a batch leaves.
@@ -153,7 +154,7 @@ class ProviderSettings(BaseSettings):
     ETRACK_OTLP_FLUSH: timedelta = timedelta(seconds=1)
     ### `service.name`, and extra resource attributes as JSON.
     ETRACK_OTLP_SERVICE: str = "etrack"
-    ETRACK_OTLP_ATTRIBUTES: dict[str, str] = Field(default_factory=dict)
+    ETRACK_OTLP_ATTRIBUTES: Mapping[str, str] = Field(default_factory=dict)
 
     ##### ADAPTERS #####
 

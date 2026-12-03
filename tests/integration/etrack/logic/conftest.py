@@ -11,6 +11,8 @@ from support.model import call, script
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from langgraph.graph.state import CompiledStateGraph
+
 
 @pytest.fixture
 def wait() -> float:
@@ -32,7 +34,7 @@ def deep_agent() -> Callable[[], Any]:
         """Run a SPARQL query."""
         return "seg:Poliza"
 
-    def build() -> Any:
+    def build() -> CompiledStateGraph:
         return create_deep_agent(
             model=script(
                 call("task", "c1", subagent_type="ontologo", description="resolve Poliza"),

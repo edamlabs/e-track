@@ -16,12 +16,12 @@ from typing import Final, Union, get_args, get_origin
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from etrack.infra import defaults
 from etrack.infra import settings as composer
 from etrack.infra.config.providers import ProviderSettings
+from etrack.infra.defaults import defaults
 from etrack.infra.settings import Settings, settings
-from etrack.providers.adapters.bus.anyio import AnyioAdapter
-from etrack.providers.drivers.sink.otlp import OtlpDriver
+from etrack.providers.adapters.bus.anyio.adapter import AnyioAdapter
+from etrack.providers.drivers.sink.otlp.driver import OtlpDriver
 
 RESOURCES: Final[Path] = Path(__file__).resolve().parents[3] / "resources"
 SNAPSHOT: Final[Path] = RESOURCES / "settings" / "env.json"
@@ -35,7 +35,7 @@ ROOT: Final[re.Pattern[str]] = re.compile(
 
 
 ##### SOURCES #####
-def test_load_env(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_load_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ETRACK_BUS_CAPACITY", "7")
     monkeypatch.setenv("ETRACK_OTLP_TARGETS", '{"lf": {"endpoint": "http://x", "headers": {"A": "s"}}}')
     monkeypatch.setenv("ETRACK_OTLP_FLUSH", "PT2S")
@@ -45,37 +45,37 @@ def test_load_env(monkeypatch: pytest.MonkeyPatch) -> None:
     assert timedelta(seconds=2) == loaded.ETRACK_OTLP_FLUSH
 
 
-def test_load_kwargs_beat_env(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_load_kwargs_beat_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ETRACK_BUS_CAPACITY", "7")
     assert ProviderSettings(ETRACK_BUS_CAPACITY=3).ETRACK_BUS_CAPACITY == 3
 
 
-def test_load_refuses_out_of_range() -> None:
+async def test_load_refuses_out_of_range() -> None:
     with pytest.raises(ValidationError):
         ProviderSettings(ETRACK_SERVER_PORT=70000)
 
 
-def test_frozen_blocks_mutation() -> None:
+async def test_frozen_blocks_mutation() -> None:
     with pytest.raises(ValidationError):
-        settings.ETRACK_BUS_CAPACITY = 2
+        settings.ETRACK_BUS_CAPACITY = 2  # ty: ignore[invalid-assignment]
 
 
 ##### THE LIBRARY'S ROOT #####
-def test_defaults_fill_what_is_not_given() -> None:
+async def test_defaults_fill_what_is_not_given() -> None:
     conf = defaults.otlp(service="mine")
     assert (conf["service"], conf["traces"], conf["flush"]) == ("mine", True, settings.ETRACK_OTLP_FLUSH)
 
 
-def test_defaults_refuse_a_value_out_of_range() -> None:
+async def test_defaults_refuse_a_value_out_of_range() -> None:
     with pytest.raises(ValidationError):
         AnyioAdapter(capacity=0)
 
 
-def test_a_provider_builds_with_no_argument() -> None:
+async def test_a_provider_builds_with_no_argument() -> None:
     assert isinstance(OtlpDriver(), OtlpDriver)
 
 
-def test_settings_is_one_instance_of_every_cluster() -> None:
+async def test_settings_is_one_instance_of_every_cluster() -> None:
     clusters = [base for base in Settings.__bases__ if issubclass(base, ProviderSettings.__mro__[1])]
     assert (isinstance(settings, Settings), len(clusters) == len(Settings.__bases__)) == (True, True)
 
@@ -98,16 +98,16 @@ def names(model: type[BaseModel]) -> set[str]:
     return {*model.model_fields, *nested}
 
 
-def test_every_field_is_uppercase() -> None:
+async def test_every_field_is_uppercase() -> None:
     assert [name for name in Settings.model_fields if name != name.upper()] == []
 
 
-def test_no_field_lives_in_two_clusters() -> None:
+async def test_no_field_lives_in_two_clusters() -> None:
     owners = [name for base in Settings.__bases__ for name in base.__annotations__]
     assert sorted({name for name in owners if owners.count(name) > 1}) == []
 
 
-def test_environment_names_are_held() -> None:
+async def test_environment_names_are_held() -> None:
     assert sorted(names(Settings)) == json.loads(SNAPSHOT.read_text())
 
 
@@ -133,7 +133,7 @@ def below() -> list[Path]:
     ]
 
 
-def test_settings_is_read_by_the_composition_root_alone() -> None:
+async def test_settings_is_read_by_the_composition_root_alone() -> None:
     readers = {
         path.relative_to(SOURCE).as_posix()
         for path in below()
@@ -143,7 +143,7 @@ def test_settings_is_read_by_the_composition_root_alone() -> None:
     assert sorted(readers) == []
 
 
-def test_below_the_root_config_gives_only_types() -> None:
+async def test_below_the_root_config_gives_only_types() -> None:
     clusters = {
         f"{path.relative_to(SOURCE).as_posix()}:{name}"
         for path in below()

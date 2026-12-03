@@ -8,7 +8,7 @@ Two ways into Grafana: **metrics** — counts, latencies, tokens and cost, scrap
 Install `e-track[prometheus]`.
 
 ```python
-from etrack.providers.adapters.sink.prometheus import PrometheusAdapter
+from etrack.providers.adapters.sink.prometheus.adapter import PrometheusAdapter
 
 async with PrometheusAdapter() as metrics:
     bus.subscribe(metrics)

@@ -8,24 +8,28 @@ cursor is `?after=` or, on a browser's automatic reconnect, the `Last-Event-ID` 
 still kept. `/` serves the canvas from `etrack/ui/dist` when the bundle is there; without it the API runs alone. The
 app is plain ASGI: a host mounts it under any prefix, or GranianAdapter serves it on its own port."""
 
+import builtins
 from collections.abc import AsyncGenerator, AsyncIterator
+from importlib.resources import files
 from pathlib import Path
-from typing import Annotated, Any, Final
+from typing import Annotated, Final
 
 import eserde
 import msgspec
-from litestar import Litestar, get
+from litestar import Litestar, Router, get
 from litestar.openapi import OpenAPIConfig
 from litestar.params import HeaderParameter, PathParameter, QueryParameter
 from litestar.response import ServerSentEvent
 from litestar.response.sse import ServerSentEventMessage
 from litestar.static_files import create_static_files_router
 
-from etrack.models.event import RunEvent
-from etrack.ports.sink import LiveFrame, LiveSummary, WatchPort
-from etrack.ports.topology import Topology
+from etrack.models.providers.sink import LiveFrame, LiveSummary
+from etrack.models.providers.topology import Topology
+from etrack.models.shared.event import RunEvent
+from etrack.models.shared.payload import Payload
+from etrack.ports.providers.sink import WatchPort
 
-DIST: Final[Path] = Path(__file__).resolve().parents[1] / "ui" / "dist"
+DIST: Final[Path] = Path(str(files("etrack") / "ui" / "dist"))
 FRAME: Final[str] = "frame"
 ### what crosses the wire: the canvas's TypeScript types are generated from these, never written by hand.
 CONTRACT: Final[tuple[type, ...]] = (Topology, LiveSummary, RunEvent)
@@ -53,17 +57,26 @@ class ViewerApi:
     ##### PRIVATE #####
 
     @staticmethod
-    def _events_cursor(resumed: str | None, after: int) -> int:
+    def _asgi_cursor(resumed: str | None, after: int) -> int:
         """Where a stream resumes: the browser's `Last-Event-ID` when it sent one, `?after=` otherwise."""
-        return int(resumed) if resumed and resumed.lstrip("-").isdigit() else after
+        return int(resumed) if resumed and resumed.lstrip("-").isdecimal() else after
 
     @staticmethod
-    async def _events_stream(frames: AsyncIterator[LiveFrame]) -> AsyncGenerator[ServerSentEventMessage]:
+    async def _asgi_stream(frames: AsyncIterator[LiveFrame]) -> AsyncGenerator[ServerSentEventMessage]:
         ### a stream is a loop by nature, alive as long as the browser listens.
         async for frame in frames:
             yield ServerSentEventMessage(
                 data=eserde.dumps(frame.event, default=str).decode(), id=frame.offset, event=FRAME
             )
+
+    @staticmethod
+    def _schema_open(kind: type) -> dict[str, str]:
+        """The schema of a payload's value, which is anything at all: msgspec refuses an empty schema, so it is told."""
+        match kind:
+            case builtins.object:
+                return {"description": "anything at all", "tsType": "unknown"}
+            case _:
+                raise NotImplementedError(kind)
 
     async def _asgi_topology(self) -> Topology:
         """The declared graph, every node on its rank and lane, the arcs that close a loop marked."""
@@ -80,9 +93,9 @@ class ViewerApi:
         resumed: Annotated[str | None, HeaderParameter(name="last-event-id")] = None,
     ) -> ServerSentEvent:
         """A thread's frames past the cursor, then live, as Server-Sent Events."""
-        return ServerSentEvent(self._events_stream(self._watch.watch(thread, self._events_cursor(resumed, after))))
+        return ServerSentEvent(self._asgi_stream(self._watch.watch(thread, self._asgi_cursor(resumed, after))))
 
-    def _asgi_canvas(self) -> list[Any]:
+    def _asgi_canvas(self) -> list[Router]:
         ### no bundle, no page: the API still runs, `/` answers 404.
         return (
             [create_static_files_router(path="/", directories=[self._dist], html_mode=True, name="canvas")]
@@ -95,9 +108,9 @@ class ViewerApi:
     ##### PUBLIC #####
 
     @staticmethod
-    def schema() -> dict[str, Any]:
+    def schema() -> Payload:
         """The JSON Schema of every type the API sends, as `$defs`: the source of the canvas's types."""
-        _, components = msgspec.json.schema_components(CONTRACT)
+        _, components = msgspec.json.schema_components(CONTRACT, schema_hook=ViewerApi._schema_open)
         return {"title": "Contract", "type": "object", "$defs": components}
 
     @property

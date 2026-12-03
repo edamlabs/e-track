@@ -73,6 +73,7 @@ lint = [
     "tach>=0.35",
     "validate-pyproject[all]>=0.26",
     "zizmor>=1.25",
+    "e-law[python]>=0.6.0",
 ]
 test = [
     "pytest>=9.1",
@@ -107,7 +108,7 @@ default-groups = ["dev"]
 ### a rolling freshness window: a release enters the lock once it has lived a week; Renovate moves it on schedule.
 exclude-newer = "7 days"
 ### e-serde is first-party (the house encoder, released by us): exempt from the window, a fix lands the day it ships.
-exclude-newer-package = { e-serde = false }
+exclude-newer-package = { e-serde = false, "e-law" = "2100-01-01T00:00:00Z" }
 cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]
 
 ##### VERSION #####
@@ -157,16 +158,16 @@ ignore = ["E501", "ISC001", "PLR0913"]
 "tests/**" = ["S101", "S106", "PLR2004", "ARG", "FBT", "TID251"]
 ### the one module per foreign framework: an upgrade of that framework touches it alone.
 ### LangChain's callback signatures are the interface: their unused arguments are part of it.
-"src/etrack/providers/adapters/source/langgraph.py" = ["TID251", "ARG002"]
-"src/etrack/providers/adapters/topology/langgraph.py" = ["TID251"]
-"src/etrack/providers/drivers/sink/otlp.py" = ["TID251"]
-"src/etrack/processors/layout.py" = ["TID251"]
+"src/etrack/providers/adapters/source/langgraph/*.py" = ["TID251", "ARG002"]
+"src/etrack/providers/adapters/topology/langgraph/*.py" = ["TID251"]
+"src/etrack/providers/drivers/sink/otlp/*.py" = ["TID251"]
+"src/etrack/processors/layout/*.py" = ["TID251"]
 ### Litestar resolves its handlers' signatures at runtime (parameters, OpenAPI): their annotation imports stay real.
 "src/etrack/api/**" = ["TID251", "TC001", "TC003"]
 "src/etrack/providers/adapters/server/granian.py" = ["TID251"]
-"src/etrack/infra/auth.py" = ["TID251"]
-"src/etrack/providers/drivers/sink/http.py" = ["TID251"]
-"src/etrack/providers/adapters/sink/prometheus.py" = ["TID251"]
+"src/etrack/providers/drivers/sink/auth.py" = ["TID251"]
+"src/etrack/providers/drivers/sink/http/*.py" = ["TID251"]
+"src/etrack/providers/adapters/sink/prometheus/*.py" = ["TID251"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["etrack"]
@@ -177,7 +178,7 @@ runtime-evaluated-base-classes = [
     "pydantic.BaseModel",
     "etrack.infra.config.base.BaseSettings",
     "msgspec.Struct",
-    "etrack.models.event.EventView",
+    "etrack.models.shared.event.EventView",
 ]
 
 [tool.ruff.lint.flake8-tidy-imports]
@@ -192,8 +193,8 @@ ban-relative-imports = "all"
 "rustworkx".msg = "only processors/layout speaks rustworkx"
 "litestar".msg = "only etrack/api speaks Litestar"
 "granian".msg = "only providers/adapters/server/granian speaks granian"
-"google".msg = "only infra/auth speaks google-auth"
-"requests".msg = "only infra/auth speaks requests"
+"google".msg = "only providers/drivers/sink/auth speaks google-auth"
+"requests".msg = "only providers/drivers/sink/auth speaks requests"
 "httpx".msg = "only providers/drivers/sink/http speaks httpx"
 "prometheus_client".msg = "only providers/adapters/sink/prometheus speaks prometheus-client"
 
@@ -238,3 +239,96 @@ fail_under = 100
 show_missing = true
 skip_covered = true
 exclude_also = ["if TYPE_CHECKING:", "@overload", "raise NotImplementedError", '^\s*\.\.\.$']
+
+##### LAW #####
+[tool.law]
+catalog = ["eager"]
+category = "library"
+roots = ["src", "tests"]
+
+### e-track's own provider categories: the product is a bus with sources and sinks.
+[tool.law.profiles.adapter]
+categories = ["bus", "outbox", "server", "sink", "source", "topology"]
+
+[tool.law.profiles.driver]
+categories = ["sink"]
+
+### A library has no lifespan: infra/defaults is its composition root.
+[tool.law.profiles.infra]
+categories = ["defaults"]
+
+[tool.law.profiles.config]
+categories = ["auth"]
+
+### The viewer is a mountable ASGI door the host serves; there is no app of its own.
+[tool.law.profiles.api]
+categories = ["viewer"]
+
+[[tool.law.exception]]
+rule = "banks.settings-root-only"
+path = "src/etrack/infra/defaults.py"
+reason = "a library has no lifespan: infra/defaults is its composition root, called by each provider at construction"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "banks.logger-singleton"
+path = "src/etrack/logic/channel/channel.py"
+reason = "the structlog logger is the product's event channel, wrapped over the host's, not diagnostic logging"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "symbolon.no-bare-except-blind"
+path = "src/etrack/providers/adapters/bus/anyio/adapter.py"
+reach = "pragma"
+reason = "a sink's failure is its own: the bus isolates every subscriber from its siblings and the producer"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "banks.no-print"
+path = "tests/benchmark/**"
+reach = "pragma"
+reason = "a benchmark reports its numbers on stdout"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "banks.no-print"
+path = "tests/support/relay.py"
+reach = "pragma"
+reason = "a child process signals its parent on stdout"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "symbolon.typed"
+path = "tests/benchmark/etrack/providers/adapters/outbox/arms.py"
+reach = "pragma"
+reason = "a benchmark arm imports a rival not installed in the project"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "symbolon.typed"
+path = "tests/unit/etrack/infra/test_settings.py"
+reach = "pragma"
+reason = "negative test: frozen settings refuse assignment"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "symbolon.typed"
+path = "tests/support/graph.py"
+reach = "pragma"
+reason = "ty cannot prove a TypedDict (MessagesState) meets StateGraph's bound; LangGraph accepts it at runtime"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "symbolon.typed"
+path = "tests/unit/etrack/logic/run/test_handle.py"
+reach = "pragma"
+reason = "negative tests: a source that is no SourcePort, a fact whose field types are wrong, on purpose"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "symbolon.typed"
+path = "tests/unit/etrack/models/shared/test_event.py"
+reach = "pragma"
+reason = "negative test: a frozen frame refuses assignment"
+approved = "damien (02/12, edamlabs audit)"
+
