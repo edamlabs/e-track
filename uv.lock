@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 
 [options]
@@ -457,18 +457,18 @@ python = [
 
 [[package]]
 name = "e-serde"
-version = "0.6.4"
+version = "0.6.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "msgspec" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d6/b9/55eadcc0093f22c8bf5ab13cc22647650780847d45214371841d6ed5b0d5/e_serde-0.6.4.tar.gz", hash = "sha256:ff9bf31c69fcff6495d77fe022a4cba8111774d5f17169a6c7a268577604f99d", size = 39123, upload-time = "2026-11-03T16:02:25.417Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/86/a5/fcdfe246f8726c3b55e057ffe15e999614ed1744f15f65df5118f68962ae/e_serde-0.6.6.tar.gz", hash = "sha256:147bbc78a8674c842979da8290f6fbb18c8f17e2dcbf50e09b8e2b82691f1804", size = 39615, upload-time = "2026-11-04T10:02:26.863Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/39/9f/ad9499d439786471cdc7d9a1983f5dc11ffe83cec4cfd09cdbaf955323a7/e_serde-0.6.4-cp314-cp314-macosx_10_12_x86_64.whl", hash = "sha256:c8daf2a37013a0c15e41d612de91ae767d200fdfe7fd5b7ff66a19239dad9660", size = 496380, upload-time = "2026-11-03T16:02:17.827Z" },
-    { url = "https://files.pythonhosted.org/packages/2a/45/ce52573477caacf3b4b6c7ca026050137cdf8be0d547af6851a8f01ccae1/e_serde-0.6.4-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:69b7db23527c1e6545f5e19295f8e5db49c2d0fc65bbb898fd83bbc3cfe02e25", size = 467646, upload-time = "2026-11-03T16:02:19.609Z" },
-    { url = "https://files.pythonhosted.org/packages/ec/ce/e7d90b02e4b3b24b04489f35f94580a475ec299f63e77f65ce31106aeb65/e_serde-0.6.4-cp314-cp314-manylinux_2_28_aarch64.whl", hash = "sha256:88b5b98466fe9a2e69793c2e8147ce7adb82b0531832b85ec9f8271d5b45625c", size = 497700, upload-time = "2026-11-03T16:02:20.87Z" },
-    { url = "https://files.pythonhosted.org/packages/e9/c3/ce717de3c05c4dc6c0e5e515f9a135dc3373c3604d5ace3f054b0dd15c3a/e_serde-0.6.4-cp314-cp314-manylinux_2_28_x86_64.whl", hash = "sha256:fec9f9fe85129a8bd2995aeb1b59f93596d574623bb5d34092692ded7cdb6dcf", size = 516625, upload-time = "2026-11-03T16:02:22.435Z" },
-    { url = "https://files.pythonhosted.org/packages/74/1a/ff8bb8bb9e2b16b38da480db6ff0ecc92651adaefea282ed6b7f3a3c24ef/e_serde-0.6.4-cp314-cp314-win_amd64.whl", hash = "sha256:4a4aa8fe2ab254f4cbd7482a0d45119e735817ba4c5d6f80bbc1a12fcbb03c23", size = 424584, upload-time = "2026-11-03T16:02:24.161Z" },
+    { url = "https://files.pythonhosted.org/packages/65/0a/d41ea48a74e9f4568aac8a991215a455e2208f5548abdf6dfec27b317b1f/e_serde-0.6.6-cp314-cp314-macosx_10_12_x86_64.whl", hash = "sha256:c81abd968a00f2ce0016620e50cf2205fa675bab0f30da9eea94efac22b0b4cf", size = 497640, upload-time = "2026-11-04T10:02:19.68Z" },
+    { url = "https://files.pythonhosted.org/packages/49/da/0c338574f7820aaac76883dfaa09a5bed7bc2a644741b98e11cb365c2bcd/e_serde-0.6.6-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:6f6b52ddaeb1709b8e9b5316fa60d78e158e2df9ebf4848cde806dbde10ee051", size = 468625, upload-time = "2026-11-04T10:02:21.574Z" },
+    { url = "https://files.pythonhosted.org/packages/01/62/67385ec0354d2e4da50953ac91e1def44c227375d01552a653bd2752a0e1/e_serde-0.6.6-cp314-cp314-manylinux_2_28_aarch64.whl", hash = "sha256:ae5ad2ea600238195981f235646c5d406988e8bfd0bf07de3c37476fc5287f3f", size = 498966, upload-time = "2026-11-04T10:02:22.952Z" },
+    { url = "https://files.pythonhosted.org/packages/f7/34/502a7a38fe81c67c28264b6b58818b9fb7afba142578b26e7a9df41efc6a/e_serde-0.6.6-cp314-cp314-manylinux_2_28_x86_64.whl", hash = "sha256:174439550920baeb88daa1f9b4a199c9b457ea7b76e6c17b19ec0d437b2dc68f", size = 517708, upload-time = "2026-11-04T10:02:24.305Z" },
+    { url = "https://files.pythonhosted.org/packages/cb/1f/1ff7c5cce5d79ff8f92e968242462811142b51f87aa5772b3e0247d20f3f/e_serde-0.6.6-cp314-cp314-win_amd64.whl", hash = "sha256:69bb24890eb122aedb2273b02088b113411e8def9fc519ad1569b55ad42c9667", size = 425677, upload-time = "2026-11-04T10:02:25.654Z" },
 ]
 
 [[package]]
@@ -582,10 +582,9 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "anyio", specifier = ">=4.6" },
-    { name = "e-serde", marker = "extra == 'all'", specifier = ">=0.6.2" },
-    { name = "e-serde", marker = "extra == 'all'", specifier = ">=0.6.4" },
-    { name = "e-serde", marker = "extra == 'otel'", specifier = ">=0.6.2" },
-    { name = "e-serde", marker = "extra == 'viewer'", specifier = ">=0.6.4" },
+    { name = "e-serde", marker = "extra == 'all'", specifier = ">=0.6.6" },
+    { name = "e-serde", marker = "extra == 'otel'", specifier = ">=0.6.6" },
+    { name = "e-serde", marker = "extra == 'viewer'", specifier = ">=0.6.6" },
     { name = "google-auth", marker = "extra == 'all'", specifier = ">=2.40" },
     { name = "google-auth", marker = "extra == 'auth'", specifier = ">=2.40" },
     { name = "google-auth", marker = "extra == 'http'", specifier = ">=2.40" },
