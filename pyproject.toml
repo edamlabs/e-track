@@ -40,7 +40,7 @@ dependencies = [
 ##### sources — LangGraph runs (deepagents included) through LangChain callbacks #####
 langgraph = ["langchain-core>=1.5.2", "langgraph>=1.2.7"]
 ##### sinks — OTLP spans and logs (Langfuse, LangSmith, Tempo, Phoenix, any collector) #####
-otel = ["opentelemetry-sdk>=1.44", "opentelemetry-exporter-otlp-proto-http>=1.44", "e-serde>=0.6.2", "e-track[auth]"]
+otel = ["opentelemetry-sdk>=1.44", "opentelemetry-exporter-otlp-proto-http>=1.44", "e-serde>=0.6.6", "e-track[auth]"]
 ##### sinks — any HTTP endpoint: the base a custom driver is built on (memory services, webhooks, own collectors) #####
 http = ["httpx>=0.28", "e-track[auth]"]
 ##### sinks — Prometheus metrics, scraped from a mounted app; Grafana reads them #####
@@ -50,7 +50,7 @@ auth = ["google-auth>=2.40", "requests>=2.32"]
 ##### topology layout — Rust-backed graph algorithms #####
 topology = ["rustworkx>=0.17"]
 ##### viewer — the live canvas: Litestar on granian's embedded server, the layout included #####
-viewer = ["litestar>=2.25", "granian>=2.8.5", "e-serde>=0.6.4", "e-track[topology]"]
+viewer = ["litestar>=2.25", "granian>=2.8.5", "e-serde>=0.6.6", "e-track[topology]"]
 all = ["e-track[langgraph,otel,http,prometheus,topology,viewer]"]
 
 [project.urls]
