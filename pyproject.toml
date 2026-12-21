@@ -50,7 +50,7 @@ auth = ["google-auth>=2.40", "requests>=2.32"]
 ##### topology layout — Rust-backed graph algorithms #####
 topology = ["rustworkx>=0.17"]
 ##### viewer — the live canvas: Litestar on granian's embedded server, the layout included #####
-viewer = ["litestar>=2.25", "granian>=2.8.5", "e-serde>=0.6.6", "e-track[topology]"]
+viewer = ["litestar>=2.25", "granian>=2.8.10", "e-serde>=0.6.6", "e-track[topology]"]
 all = ["e-track[langgraph,otel,http,prometheus,topology,viewer]"]
 
 [project.urls]
