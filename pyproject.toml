@@ -46,7 +46,7 @@ http = ["httpx>=0.28", "e-track[auth]"]
 ##### sinks — Prometheus metrics, scraped from a mounted app; Grafana reads them #####
 prometheus = ["prometheus-client>=0.21"]
 ##### auth — Google Application Default Credentials for any driver (Cloud Trace through the Telemetry API) #####
-auth = ["google-auth>=2.40", "requests>=2.32"]
+auth = ["google-auth>=2.40", "requests>=2.34.2"]
 ##### topology layout — Rust-backed graph algorithms #####
 topology = ["rustworkx>=0.17"]
 ##### viewer — the live canvas: Litestar on granian's embedded server, the layout included #####
